@@ -1,0 +1,6 @@
+# Compilation « artifact » : le moteur (C++/Rust) déjà compilé par Mozilla est
+# téléchargé, seule l'interface est assemblée sur place.
+ac_add_options --enable-application=browser
+ac_add_options --enable-artifact-builds
+mk_add_options MOZ_OBJDIR=@TOPSRCDIR@/obj-safari
+mk_add_options AUTOCLOBBER=1

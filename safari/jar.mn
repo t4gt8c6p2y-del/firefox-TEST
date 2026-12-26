@@ -1,0 +1,7 @@
+# Fichiers du thème Safari, accessibles via chrome://browser/content/safari/
+
+browser.jar:
+        content/browser/safari/safari.css    (content/safari.css)
+        content/browser/safari/safari.js     (content/safari.js)
+        content/browser/safari/start.html    (content/start.html)
+        content/browser/safari/start.css     (content/start.css)

@@ -1,0 +1,16 @@
+# Thème Safari : tous les fichiers ajoutés au fork sont dans ce dossier.
+# Il est branché sur la compilation par safari/hooks.py (lancé par install.sh).
+
+# Les fichiers vont dans le dossier « browser » de l'application.
+DIST_SUBDIR = "browser"
+
+JAR_MANIFESTS += ["jar.mn"]
+
+FINAL_TARGET_FILES.actors += [
+    "actors/SafariStartPageChild.sys.mjs",
+    "actors/SafariStartPageParent.sys.mjs",
+    "actors/SafariStartup.sys.mjs",
+]
+
+with Files("**"):
+    BUG_COMPONENT = ("Firefox", "Theme")
