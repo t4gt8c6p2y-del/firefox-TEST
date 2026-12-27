@@ -1,18 +1,18 @@
 /* Côté navigateur de la page de départ : favoris, pages récentes, rapport de
- * confidentialité, fond flouté et réglages. */
+ * confidentialité, transparence et réglages. */
 
 const lazy = {};
 
 ChromeUtils.defineESModuleGetters(lazy, {
   PlacesUtils: "resource://gre/modules/PlacesUtils.sys.mjs",
-  SafariWallpaper: "resource:///actors/SafariWallpaper.sys.mjs",
+  SafariBlur: "resource:///actors/SafariBlur.sys.mjs",
 });
 
 const MAX_FAVORITES = 18;
 const MAX_RECENT = 8;
 const DAY = 24 * 60 * 60 * 1000;
 const TIPPYTOP = "chrome://activity-stream/content/data/content/tippytop/";
-const SETTINGS = ["intro", "favorites", "recent", "privacy", "wallpaper"];
+const SETTINGS = ["intro", "favorites", "recent", "privacy", "blur"];
 
 // Les favoris de Safari, affichés tant que ta barre des favoris est vide.
 const DEFAULT_FAVORITES = [
@@ -286,13 +286,10 @@ export class SafariStartPageParent extends JSWindowActorParent {
           return null;
         }
         const settings = getSettings();
-        const [favorites, recent, privacy, wallpaper] = await Promise.all([
+        const [favorites, recent, privacy] = await Promise.all([
           getFavorites().catch(() => DEFAULT_FAVORITES),
           getRecent().catch(() => []),
           getPrivacy(),
-          settings.wallpaper
-            ? lazy.SafariWallpaper.get(win).catch(() => "")
-            : "",
         ]);
         const decorate = (sites, isFavorite) =>
           Promise.all(sites.map(site => addIcon(win, site, isFavorite)));
@@ -306,7 +303,11 @@ export class SafariStartPageParent extends JSWindowActorParent {
           favorites: tiles,
           recent: await decorate(recent, false),
           privacy,
-          wallpaper,
+          // La page ne devient translucide que si KDE peut flouter derrière.
+          blur:
+            settings.blur &&
+            Services.prefs.getBoolPref("safari.blur", true) &&
+            lazy.SafariBlur.available(win),
         };
       }
       case "SafariStart:SetSetting": {

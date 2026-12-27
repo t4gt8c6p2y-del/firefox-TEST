@@ -6,9 +6,9 @@
   font: message-box;
   font-size: 13px;
 
-  /* Voile posé sur le fond d'écran flouté. */
+  /* Voile posé sur ce qu'on voit derrière la fenêtre (flouté par KDE). */
   --base: light-dark(#f2f2f5, #222228);
-  --veil: light-dark(rgb(244 244 247 / 80%), rgb(32 32 37 / 80%));
+  --veil: light-dark(rgb(244 244 247 / 68%), rgb(28 28 34 / 67%));
   --card: light-dark(rgb(255 255 255 / 72%), rgb(255 255 255 / 17%));
   --box: light-dark(#ffffff, #000000);
   --text: light-dark(#1d1d1f, #ffffff);
@@ -27,7 +27,7 @@ body {
   margin: 0;
 }
 
-/* Fond flouté, fixe derrière la page. */
+/* Fond fixe derrière la page. Sans flou de KDE : un dégradé opaque. */
 body::before {
   content: "";
   position: fixed;
@@ -35,11 +35,19 @@ body::before {
   z-index: -1;
   background:
     linear-gradient(var(--veil), var(--veil)),
-    var(--wallpaper,
-      radial-gradient(60% 45% at 0% 35%, rgb(110 90 210 / 60%), transparent),
-      radial-gradient(55% 40% at 100% 20%, rgb(70 90 200 / 55%), transparent),
-      radial-gradient(70% 50% at 25% 100%, rgb(90 60 150 / 45%), transparent))
-    center / cover no-repeat;
+    radial-gradient(60% 45% at 0% 35%, rgb(110 90 210 / 60%), transparent),
+    radial-gradient(55% 40% at 100% 20%, rgb(70 90 200 / 55%), transparent),
+    radial-gradient(70% 50% at 25% 100%, rgb(90 60 150 / 45%), transparent);
+}
+
+/* Avec le flou de KDE : la page est translucide, on voit derrière la fenêtre.
+   Firefox ne traite aucune image, c'est KWin qui floute. */
+html[blur] {
+  background-color: transparent;
+
+  body::before {
+    background: var(--veil);
+  }
 }
 
 /* Si le contenu n'arrive pas, on le dit au lieu de laisser la page grise. */

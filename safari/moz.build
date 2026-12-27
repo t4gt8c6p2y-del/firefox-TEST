@@ -7,10 +7,10 @@ DIST_SUBDIR = "browser"
 JAR_MANIFESTS += ["jar.mn"]
 
 FINAL_TARGET_FILES.actors += [
+    "actors/SafariBlur.sys.mjs",
     "actors/SafariStartPageChild.sys.mjs",
     "actors/SafariStartPageParent.sys.mjs",
     "actors/SafariStartup.sys.mjs",
-    "actors/SafariWallpaper.sys.mjs",
 ]
 
 with Files("**"):

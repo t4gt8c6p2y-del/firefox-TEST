@@ -29,7 +29,7 @@ const STRINGS = {
       favorites: "Favoris",
       recent: "Consultés récemment",
       privacy: "Rapport de confidentialité",
-      wallpaper: "Fond d’écran flouté",
+      blur: "Arrière-plan transparent et flouté",
     },
   },
   en: {
@@ -59,7 +59,7 @@ const STRINGS = {
       favorites: "Favorites",
       recent: "Recently Viewed",
       privacy: "Privacy Report",
-      wallpaper: "Blurred wallpaper",
+      blur: "Blurred, see-through background",
     },
   },
 };
@@ -131,16 +131,12 @@ export class SafariStartPageChild extends JSWindowActorChild {
   }
 
   #render(data) {
-    const { settings, favorites, recent, privacy, wallpaper } = data;
+    const { settings, favorites, recent, privacy, blur } = data;
     const lang = data.lang || "en";
     const strings = STRINGS[lang.startsWith("fr") ? "fr" : "en"];
     const root = this.document.documentElement;
     this.document.title = strings.title;
-    if (wallpaper) {
-      root.style.setProperty("--wallpaper", `url("${wallpaper}")`);
-    } else {
-      root.style.removeProperty("--wallpaper");
-    }
+    root.toggleAttribute("blur", !!blur);
 
     const main = this.#element("main");
     if (settings.intro) {
