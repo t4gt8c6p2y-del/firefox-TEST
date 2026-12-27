@@ -9,33 +9,53 @@
 /* ------------------------------------------------------------------ couleurs */
 
 :root {
-  --safari-bg: light-dark(#f4f4f5, #29292b);
-  --safari-bg-inactive: light-dark(#f7f7f8, #262628);
-  --safari-text: light-dark(#1d1d1f, #f2f2f4);
-  --safari-field: light-dark(#e8e8ea, rgb(255 255 255 / 9%));
-  --safari-track: light-dark(rgb(0 0 0 / 6%), rgb(0 0 0 / 28%));
-  --safari-pill: light-dark(#ffffff, rgb(255 255 255 / 15%));
-  --safari-hover: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 7%));
-  --safari-line: light-dark(rgb(0 0 0 / 13%), rgb(255 255 255 / 13%));
+  /* Couleurs sombres relevées sur des captures de Safari. */
+  --safari-bg: light-dark(#f4f4f5, #282828);
+  --safari-veil: light-dark(rgb(244 244 245 / 88%), rgb(40 40 42 / 89%));
+  --safari-veil-inactive: light-dark(#f7f7f8, #262627);
+  --safari-text: light-dark(#1d1d1f, #e8e8ea);
+  --safari-field: light-dark(#e8e8ea, rgb(255 255 255 / 12.5%));
+  --safari-track: light-dark(#e3e3e6, #212121);
+  --safari-pill: light-dark(#ffffff, #262626);
+  --safari-hover: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 4%));
+  --safari-line: light-dark(rgb(0 0 0 / 13%), rgb(0 0 0 / 40%));
   --safari-accent: #0a84ff;
+
+  /* Pas de trait entre les barres et la page, comme dans Safari. */
+  --chrome-content-separator-color: transparent !important;
 
   /* Bulle « verre » : reflet en haut, contour très fin, ombre douce. */
   --safari-glass:
-    inset 0 1px 0 light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 14%)),
-    0 0 0 0.5px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 45%)),
-    0 1px 4px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 30%));
+    inset 0 1px 0 light-dark(rgb(255 255 255 / 90%), rgb(255 255 255 / 10%)),
+    0 0 0 0.5px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 35%)),
+    0 1px 3px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 22%));
+
+  /* Onglet sélectionné : liseré clair en haut et en bas, halo sombre autour. */
+  --safari-selected:
+    inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 14%)),
+    inset 0 -1px 0 light-dark(#ffffff, rgb(255 255 255 / 12.5%)),
+    inset 0 0 0 1px light-dark(transparent, rgb(255 255 255 / 2.5%)),
+    0 0 0 1px light-dark(rgb(0 0 0 / 7%), rgb(0 0 0 / 42%)),
+    0 1px 5px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 34%));
 }
 
 /* ------------------------------------------------------------ ordre et fond */
 
 #navigator-toolbox {
+  /* Verre dépoli : le fond d'écran flouté sous un voile gris. */
   background-color: var(--safari-bg) !important;
-  background-image: none !important;
+  background-image:
+    linear-gradient(var(--safari-veil), var(--safari-veil)),
+    var(--safari-wallpaper, none) !important;
+  background-size: auto, 100vw 100vh !important;
+  background-position: top left !important;
+  background-repeat: no-repeat !important;
   color: var(--safari-text) !important;
-  border-bottom: 1px solid var(--safari-line) !important;
+  border-bottom: none !important;
 
   &:-moz-window-inactive {
-    background-color: var(--safari-bg-inactive) !important;
+    background-color: var(--safari-veil-inactive) !important;
+    background-image: none !important;
   }
 
   > * {
@@ -69,7 +89,13 @@
 /* ----------------------------------------------------------- barre d'outils */
 
 #nav-bar {
-  padding-block: 7px 6px !important;
+  padding-block: 5px 4px !important;
+}
+
+#nav-bar #urlbar-container {
+  --urlbar-min-height: 28px;
+  --urlbar-container-height: 30px;
+  --urlbar-height: 28px;
 }
 
 :root[customtitlebar] #nav-bar {
@@ -251,6 +277,58 @@
   }
 }
 
+/* La page touche les barres, sans trait ni ombre. */
+#tabbrowser-tabbox .browserContainer {
+  border-block-start: none !important;
+}
+
+#navigator-toolbox > #nav-bar {
+  border-top: none !important;
+}
+
+/* ------------------------------------------------- ligne de chargement */
+
+.safari-progress {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  border-radius: 999px;
+  pointer-events: none;
+  opacity: 0;
+
+  > div {
+    position: absolute;
+    inset: auto auto 0 0;
+    width: 0;
+    height: 2px;
+    background: var(--safari-accent);
+  }
+}
+
+#urlbar[safari-loading] > .safari-progress {
+  opacity: 1;
+}
+
+#urlbar[safari-loading="busy"] > .safari-progress > div {
+  width: 85%;
+  transition: width 7s cubic-bezier(0.1, 0.7, 0.2, 1);
+}
+
+#urlbar[safari-loading="done"] > .safari-progress {
+  opacity: 0;
+  transition: opacity 0.3s 0.25s;
+
+  > div {
+    width: 100%;
+    transition: width 0.2s;
+  }
+}
+
+#urlbar[open] > .safari-progress {
+  display: none;
+}
+
 /* ----------------------------------------------- barre d'onglets en bulles */
 
 #TabsToolbar {
@@ -271,7 +349,7 @@
   --tab-max-width: 100vw;
 
   min-height: 0 !important;
-  padding: 2px;
+  padding: 1px;
   border-radius: 999px;
   background-color: var(--safari-track);
 
@@ -292,19 +370,7 @@
 
   .tabbrowser-tab > .tab-stack > .tab-background:is([selected], [multiselected]) {
     background-color: var(--safari-pill) !important;
-    box-shadow: var(--safari-glass) !important;
-  }
-
-  /* Fin trait entre deux onglets non sélectionnés. */
-  .tabbrowser-tab:not([visuallyselected], :hover)
-    + .tabbrowser-tab:not([visuallyselected], :hover)
-    > .tab-stack
-    > .tab-background {
-    background-image: linear-gradient(var(--safari-line), var(--safari-line)) !important;
-    background-repeat: no-repeat !important;
-    background-position: left center !important;
-    background-size: 1px 16px !important;
-    border-radius: 0 !important;
+    box-shadow: var(--safari-selected) !important;
   }
 
   .tabbrowser-tab > .tab-stack > .tab-content {
@@ -312,7 +378,7 @@
   }
 
   .tabbrowser-tab:not([visuallyselected], :hover) > .tab-stack > .tab-content {
-    opacity: 0.66;
+    opacity: 0.88;
   }
 
   /* La page de départ n'a pas d'icône d'onglet, comme dans Safari. */

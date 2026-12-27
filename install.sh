@@ -6,6 +6,8 @@
 #   ./install.sh --desinstaller   retire l'application (le profil est conservé)
 #
 # Première fois : bash install.sh   (GitHub ne garde pas le droit d'exécution)
+#
+# Firefox Safari apparaît dans le menu des applications (aucune icône sur le bureau).
 
 set -euo pipefail
 
@@ -23,6 +25,21 @@ say() { printf '\n\033[1;34m==> %s\033[0m\n' "$*"; }
 warn() { printf '\033[1;33mAttention : %s\033[0m\n' "$*" >&2; }
 die() { printf '\033[1;31mErreur : %s\033[0m\n' "$*" >&2; exit 1; }
 desktop_dir() { xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop"; }
+# Les premières versions de ce script posaient des icônes sur le bureau.
+remove_desktop_icons() {
+  local desk file copy
+  desk=$(desktop_dir)
+  rm -f "$desk/$APP.desktop"
+  # La copie du Firefox normal n'est retirée que si elle est restée identique.
+  for file in /usr/share/applications/org.mozilla.firefox.desktop \
+    /usr/share/applications/firefox.desktop \
+    /var/lib/flatpak/exports/share/applications/org.mozilla.firefox.desktop; do
+    copy="$desk/$(basename "$file")"
+    if [[ -f $copy && ! -L $copy && ! $copy -ef $file ]] && cmp -s "$file" "$copy"; then
+      rm -f "$copy"
+    fi
+  done
+}
 check_closed() {
   if pgrep -u "$(id -u)" -f "^$DEST/" >/dev/null; then
     die "Firefox Safari est ouvert. Ferme-le puis relance ./install.sh"
@@ -34,7 +51,9 @@ check_closed() {
 if [[ ${1:-} == --desinstaller ]]; then
   check_closed
   rm -rf "$DEST" "$DEST.new"
-  rm -f "$LAUNCHER" "$APPS/$APP.desktop" "$(desktop_dir)/$APP.desktop"
+  rm -f "$LAUNCHER" "$APPS/$APP.desktop"
+  remove_desktop_icons
+  kbuildsycoca6 >/dev/null 2>&1 || true
   echo "Firefox Safari est retiré. Ton profil reste dans $PROFILE"
   exit 0
 fi
@@ -117,6 +136,8 @@ rm -rf "$PROFILE/startupCache"
 
 # user.js est relu à chaque démarrage : seulement l'indispensable ici.
 echo 'user_pref("browser.startup.homepage.abouthome_cache.enabled", false);' > "$PROFILE/user.js"
+# Garde un mois de traqueurs bloqués pour le rapport de la page de départ.
+echo 'user_pref("browser.contentblocking.database.trackerHosts.retentionDays", 30);' >> "$PROFILE/user.js"
 if [[ -e $langpack ]]; then
   echo 'user_pref("intl.locale.requested", "fr");' >> "$PROFILE/user.js"
 fi
@@ -129,6 +150,12 @@ user_pref("browser.shell.checkDefaultBrowser", false);
 user_pref("browser.aboutwelcome.enabled", false);
 user_pref("browser.toolbars.bookmarks.visibility", "never");
 PREFS
+fi
+# Apparence sombre, comme Safari en mode sombre. Écrit une seule fois.
+if [[ ! -e $DATA/sombre-ok ]]; then
+  printf '\nuser_pref("ui.systemUsesDarkTheme", 1);\n' >> "$PROFILE/prefs.js"
+  mkdir -p "$DATA"
+  touch "$DATA/sombre-ok"
 fi
 
 cat > "$LAUNCHER" <<SH
@@ -152,24 +179,7 @@ StartupNotify=true
 StartupWMClass=$APP
 DESKTOP
 
-desk=$(desktop_dir)
-mkdir -p "$desk"
-cp "$APPS/$APP.desktop" "$desk/$APP.desktop"
-chmod +x "$desk/$APP.desktop"
-
-# Le Firefox normal aussi sur le bureau, s'il n'y est pas déjà.
-if ! compgen -G "$desk/*[Ff]irefox.desktop" >/dev/null; then
-  for file in /usr/share/applications/org.mozilla.firefox.desktop \
-    /usr/share/applications/firefox.desktop \
-    /var/lib/flatpak/exports/share/applications/org.mozilla.firefox.desktop; do
-    if [[ -e $file ]]; then
-      cp --dereference "$file" "$desk/"
-      chmod +x "$desk/$(basename "$file")"
-      break
-    fi
-  done
-fi
-
+remove_desktop_icons
 kbuildsycoca6 >/dev/null 2>&1 || true
 
-say "Terminé : « Firefox Safari » est sur ton bureau et dans le menu."
+say "Terminé : « Firefox Safari » est dans le menu des applications (Internet)."

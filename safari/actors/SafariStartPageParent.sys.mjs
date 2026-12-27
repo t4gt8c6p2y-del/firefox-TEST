@@ -1,42 +1,192 @@
-/* Côté navigateur de la page de départ : lit les favoris, les sites les plus
- * visités et le nombre de traqueurs bloqués. */
+/* Côté navigateur de la page de départ : favoris, pages récentes, rapport de
+ * confidentialité, fond flouté et réglages. */
 
 const lazy = {};
 
 ChromeUtils.defineESModuleGetters(lazy, {
-  NewTabUtils: "resource://gre/modules/NewTabUtils.sys.mjs",
   PlacesUtils: "resource://gre/modules/PlacesUtils.sys.mjs",
+  SafariWallpaper: "resource:///actors/SafariWallpaper.sys.mjs",
 });
 
-const MAX_FAVORITES = 16;
-const MAX_FREQUENT = 8;
+const MAX_FAVORITES = 18;
+const MAX_RECENT = 8;
+const DAY = 24 * 60 * 60 * 1000;
+const TIPPYTOP = "chrome://activity-stream/content/data/content/tippytop/";
+const SETTINGS = ["intro", "favorites", "recent", "privacy", "wallpaper"];
 
-// Affichés tant que la barre des favoris (marque-pages) est vide.
+// Les favoris de Safari, affichés tant que ta barre des favoris est vide.
 const DEFAULT_FAVORITES = [
-  { title: "Google", url: "https://www.google.com/" },
-  { title: "YouTube", url: "https://www.youtube.com/" },
-  { title: "Wikipédia", url: "https://fr.wikipedia.org/" },
-  { title: "GitHub", url: "https://github.com/" },
-];
+  ["Apple", "https://www.apple.com/fr/", "#f2f2f4", "#6e6e73"],
+  ["iCloud", "https://www.icloud.com/", "#ffffff", "#2f95e8"],
+  ["Yahoo", "https://fr.yahoo.com/", "#7326e8", "#ffffff"],
+  ["Bing", "https://www.bing.com/", "#1b86f4", "#ffffff"],
+  ["Google", "https://www.google.com/", "#ffffff", "#3c4043"],
+  ["Wikipedia", "https://fr.wikipedia.org/", "#ffffff", "#202122"],
+  ["Facebook", "https://www.facebook.com/", "#1877f2", "#ffffff"],
+  ["Twitter", "https://x.com/", "#000000", "#ffffff", "X"],
+  ["LinkedIn", "https://www.linkedin.com/", "#0a66a8", "#ffffff"],
+  ["The Weather Channel", "https://weather.com/", "#002f8e", "#ffffff", "W"],
+  ["Yelp", "https://www.yelp.fr/", "#e6202e", "#ffffff"],
+  ["TripAdvisor", "https://www.tripadvisor.fr/", "#2ee0a1", "#000000"],
+].map(([title, url, color, ink, letter]) => ({ title, url, color, ink, letter }));
 
 const isWebURL = url => /^https?:\/\//i.test(url);
 
-async function addIcon({ title, url }) {
-  let icon = null;
-  let iconWidth = 0;
+function hostOf(url) {
   try {
-    const favicon = await lazy.PlacesUtils.favicons.getFaviconForPage(
-      Services.io.newURI(url),
+    return new URL(url).hostname.replace(/^www\./, "");
+  } catch (e) {
+    return "";
+  }
+}
+
+function blobToDataURL(win, blob) {
+  return new Promise((resolve, reject) => {
+    const reader = new win.FileReader();
+    reader.onload = () => resolve(reader.result);
+    reader.onerror = () => reject(reader.error);
+    reader.readAsDataURL(blob);
+  });
+}
+
+async function toDataURL(win, url) {
+  return blobToDataURL(win, await (await win.fetch(url)).blob());
+}
+
+/* Les icônes des favoris, comme Safari : la « grande icône » (apple-touch-icon)
+ * que chaque site publie. Elle est téléchargée une fois, sans cookies, puis
+ * gardée dans le profil. */
+const iconDir = () => PathUtils.join(PathUtils.profileDir, "safari-icons");
+const iconPath = host =>
+  PathUtils.join(iconDir(), host.replace(/[^a-z0-9.-]/gi, "_"));
+// Site -> image en « data: », ou "" s'il n'en a pas (jusqu'au redémarrage).
+const siteIcons = new Map();
+const downloads = new Map();
+
+async function getSiteIcon(host) {
+  if (!siteIcons.has(host)) {
+    try {
+      siteIcons.set(host, await IOUtils.readUTF8(iconPath(host)));
+    } catch (e) {
+      return undefined; // jamais essayé
+    }
+  }
+  return siteIcons.get(host);
+}
+
+async function fetchSiteIcon(win, url) {
+  for (const path of [
+    "/apple-touch-icon.png",
+    "/apple-touch-icon-precomposed.png",
+  ]) {
+    try {
+      const response = await win.fetch(new URL(path, url).href, {
+        credentials: "omit",
+        signal: win.AbortSignal.timeout(8000),
+      });
+      const blob = response.ok ? await response.blob() : null;
+      if (!blob?.type.startsWith("image/") || blob.size > 500000) {
+        continue;
+      }
+      const image = await win.createImageBitmap(blob);
+      if (image.width >= 48) {
+        return blobToDataURL(win, blob);
+      }
+    } catch (e) {
+      // Site injoignable ou image illisible.
+    }
+  }
+  return "";
+}
+
+function downloadSiteIcon(win, { host, url }) {
+  if (!downloads.has(host)) {
+    downloads.set(
+      host,
+      (async () => {
+        const data = await fetchSiteIcon(win, url);
+        siteIcons.set(host, data);
+        if (data) {
+          await IOUtils.makeDirectory(iconDir());
+          await IOUtils.writeUTF8(iconPath(host), data);
+        }
+        return data;
+      })()
+        .catch(() => "")
+        .finally(() => downloads.delete(host))
+    );
+  }
+  return downloads.get(host);
+}
+
+// Les grandes icônes de sites livrées avec Firefox.
+let bundledIcons = null;
+function getBundledIcons(win) {
+  bundledIcons ??= win
+    .fetch(TIPPYTOP + "top_sites.json")
+    .then(response => response.json())
+    .then(
+      sites =>
+        new Map(
+          sites.flatMap(site =>
+            (site.domains ?? []).map(domain => [domain, site.image_url])
+          )
+        )
+    )
+    .catch(() => new Map());
+  return bundledIcons;
+}
+
+async function addIcon(win, site, isFavorite) {
+  const result = { ...site, host: hostOf(site.url), icon: "", small: false };
+
+  // 1. Favoris : la grande icône que le site publie pour Safari.
+  if (isFavorite) {
+    const data = await getSiteIcon(result.host);
+    if (data) {
+      result.icon = data;
+      return result;
+    }
+    result.missing = data === undefined;
+  }
+
+  let favicon = null;
+  try {
+    favicon = await lazy.PlacesUtils.favicons.getFaviconForPage(
+      Services.io.newURI(site.url),
       128
     );
-    if (favicon) {
-      icon = favicon.dataURI.spec;
-      iconWidth = favicon.width;
+  } catch (e) {
+    // Pas encore d'icône pour ce site.
+  }
+
+  // 2. Une grande icône venue du site lui-même.
+  if (favicon && favicon.width >= 48) {
+    result.icon = favicon.dataURI.spec;
+    return result;
+  }
+
+  // 3. Une grande icône livrée avec Firefox.
+  try {
+    const icons = await getBundledIcons(win);
+    const labels = result.host.split(".");
+    for (let i = 0; i < labels.length - 1; i++) {
+      const image = icons.get(labels.slice(i).join("."));
+      if (image) {
+        result.icon = await toDataURL(win, TIPPYTOP + image);
+        return result;
+      }
     }
   } catch (e) {
-    // Pas d'icône : la page affichera la première lettre.
+    // Icône illisible : on continue.
   }
-  return { title, url, icon, iconWidth };
+
+  // 4. La petite icône du site, sinon une lettre.
+  if (favicon && !site.color) {
+    result.icon = favicon.dataURI.spec;
+    result.small = true;
+  }
+  return result;
 }
 
 async function getFavorites() {
@@ -45,57 +195,134 @@ async function getFavorites() {
   );
   const bookmarks = (toolbar?.children ?? [])
     .filter(node => node.uri && isWebURL(node.uri))
-    .map(node => ({ title: node.title || node.uri, url: node.uri }));
+    .map(node => ({ title: node.title || hostOf(node.uri), url: node.uri }));
   return bookmarks.length ? bookmarks : DEFAULT_FAVORITES;
 }
 
-async function getFrequent() {
-  const sites = await lazy.NewTabUtils.activityStreamProvider.getTopFrecentSites({
-    numItems: MAX_FREQUENT,
-    includeFavicon: false,
+async function getRecent() {
+  const db = await lazy.PlacesUtils.promiseDBConnection();
+  const rows = await db.executeCached(
+    `SELECT url, title FROM moz_places
+     WHERE last_visit_date NOT NULL AND hidden = 0
+       AND substr(url, 1, 4) = 'http'
+     ORDER BY last_visit_date DESC
+     LIMIT :limit`,
+    { limit: MAX_RECENT }
+  );
+  return rows.map(row => {
+    const url = row.getResultByName("url");
+    return { title: row.getResultByName("title") || hostOf(url), url };
   });
-  return sites
-    .filter(site => isWebURL(site.url))
-    .map(site => ({ title: site.title || site.url, url: site.url }));
 }
 
-async function getBlockedCount() {
+async function getPrivacy() {
+  const database = Cc["@mozilla.org/tracking-db-service;1"].getService(
+    Ci.nsITrackingDBService
+  );
+  const now = Date.now();
+  const from = now - 30 * DAY;
+  const report = { total: 0, cookies: 0, top: "" };
+
   try {
-    return await Cc["@mozilla.org/tracking-db-service;1"]
-      .getService(Ci.nsITrackingDBService)
-      .sumAllEvents();
+    for (const row of await database.getEventsByDateRange(from, now)) {
+      const count = row.getResultByName("count");
+      report.total += count;
+      if (
+        row.getResultByName("type") ==
+        Ci.nsITrackingDBService.TRACKING_COOKIES_ID
+      ) {
+        report.cookies += count;
+      }
+    }
   } catch (e) {
-    return 0;
+    // Statistiques indisponibles : on affiche zéro.
   }
+
+  try {
+    const hosts = new Map();
+    for (const row of await database.getTrackerHostsByDateRange(from, now)) {
+      const host = row.getResultByName("host");
+      hosts.set(host, (hosts.get(host) ?? 0) + row.getResultByName("count"));
+    }
+    report.top = [...hosts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
+  } catch (e) {
+    // Fonction absente de cette version de Firefox.
+  }
+  return report;
+}
+
+function getSettings() {
+  return Object.fromEntries(
+    SETTINGS.map(name => [
+      name,
+      Services.prefs.getBoolPref(`safari.startpage.${name}`, true),
+    ])
+  );
 }
 
 export class SafariStartPageParent extends JSWindowActorParent {
-  async receiveMessage({ name }) {
+  async #downloadMissing(win, tiles) {
+    const missing = tiles.filter(site => site.missing);
+    if (!missing.length) {
+      return;
+    }
+    const icons = await Promise.all(
+      missing.map(site => downloadSiteIcon(win, site))
+    );
+    if (icons.some(Boolean)) {
+      try {
+        this.sendAsyncMessage("SafariStart:Refresh");
+      } catch (e) {
+        // La page a été fermée entre-temps.
+      }
+    }
+  }
+
+  async receiveMessage({ name, data }) {
+    const win = this.browsingContext.topChromeWindow;
     switch (name) {
       case "SafariStart:GetData": {
-        const [favorites, frequent, blocked] = await Promise.all([
+        if (!win) {
+          return null;
+        }
+        const settings = getSettings();
+        const [favorites, recent, privacy, wallpaper] = await Promise.all([
           getFavorites().catch(() => DEFAULT_FAVORITES),
-          getFrequent().catch(() => []),
-          getBlockedCount(),
+          getRecent().catch(() => []),
+          getPrivacy(),
+          settings.wallpaper
+            ? lazy.SafariWallpaper.get(win).catch(() => "")
+            : "",
         ]);
+        const decorate = (sites, isFavorite) =>
+          Promise.all(sites.map(site => addIcon(win, site, isFavorite)));
+        const tiles = await decorate(favorites.slice(0, MAX_FAVORITES), true);
+        // La page s'affiche tout de suite ; les icônes manquantes arrivent après.
+        this.#downloadMissing(win, tiles);
         return {
-          lang: Services.locale.appLocaleAsBCP47,
-          favorites: await Promise.all(
-            favorites.slice(0, MAX_FAVORITES).map(addIcon)
-          ),
-          frequent: await Promise.all(frequent.map(addIcon)),
-          blocked,
+          // « appLocaleAsBCP47 » s'appelle « appLocale » depuis Firefox 164.
+          lang: Services.locale.appLocale || Services.locale.appLocaleAsBCP47,
+          settings,
+          favorites: tiles,
+          recent: await decorate(recent, false),
+          privacy,
+          wallpaper,
         };
       }
+      case "SafariStart:SetSetting": {
+        if (SETTINGS.includes(data.name)) {
+          Services.prefs.setBoolPref(
+            `safari.startpage.${data.name}`,
+            !!data.value
+          );
+        }
+        break;
+      }
       case "SafariStart:OpenProtections": {
-        this.browsingContext.topChromeWindow?.switchToTabHavingURI(
-          "about:protections",
-          true,
-          {
-            triggeringPrincipal:
-              Services.scriptSecurityManager.getSystemPrincipal(),
-          }
-        );
+        win?.switchToTabHavingURI("about:protections", true, {
+          triggeringPrincipal:
+            Services.scriptSecurityManager.getSystemPrincipal(),
+        });
         break;
       }
     }
