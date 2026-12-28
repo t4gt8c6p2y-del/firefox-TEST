@@ -9,40 +9,36 @@
 /* ------------------------------------------------------------------ couleurs */
 
 :root {
-  /* Couleurs sombres relevées sur des captures de Safari.
-     La barre est presque noire ; l'adresse, la rangée d'onglets et l'onglet
-     sélectionné sont des voiles blancs très légers posés dessus, ce qui donne
-     environ #252525, #222222 et #2a2a2a. */
-  --safari-bg: light-dark(#f4f4f5, #0d0d0d);
-  --safari-bg-inactive: light-dark(#f7f7f8, #141414);
-  --safari-glass-bg: light-dark(rgb(244 244 245 / 90%), rgb(9 9 9 / 93%));
-  --safari-glass-bg-inactive:
-    light-dark(rgb(247 247 248 / 94%), rgb(18 18 18 / 94%));
-  --safari-text: light-dark(#1d1d1f, #ececee);
-  --safari-text-dim: light-dark(#3c3c43, #d4d4d6);
-  --safari-field: light-dark(#e8e8ea, rgb(255 255 255 / 9.5%));
-  --safari-track: light-dark(#e3e3e6, rgb(255 255 255 / 8.6%));
-  --safari-pill: light-dark(#ffffff, rgb(255 255 255 / 3.4%));
-  --safari-hover: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 4%));
+  /* Barre opaque gris foncé. L'onglet sélectionné reprend le sélecteur de
+     modèle de Siri IA : une pastille plate (#2a2a2f en haut, #212126 en bas)
+     bordée d'un fin liseré bleuté. */
+  --safari-bg: light-dark(#f4f4f5, #1e1e20);
+  --safari-bg-inactive: light-dark(#f7f7f8, #222224);
+  --safari-text: light-dark(#1d1d1f, #f5f5f7);
+  --safari-text-dim: light-dark(#3c3c43, #c9c9ce);
+  --safari-field: light-dark(#e8e8ea, #2a2a2d);
+  --safari-track: light-dark(#e3e3e6, rgb(0 0 0 / 17%));
+  --safari-pill-top: light-dark(#ffffff, #2a2a2f);
+  --safari-pill-bottom: light-dark(#ffffff, #212126);
+  --safari-pill-hover-top: light-dark(#ffffff, #3a3a41);
+  --safari-pill-hover-bottom: light-dark(#f6f6f8, #313137);
+  /* Liseré de la pastille : couleur au plus fort, puis en bout de course. */
+  --safari-pill-rim: light-dark(rgb(60 70 90 / 22%), rgb(187 197 213 / 60%));
+  --safari-pill-rim-end: light-dark(rgb(60 70 90 / 8%), rgb(187 197 213 / 15%));
+  --safari-hover: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 5%));
   --safari-line: light-dark(rgb(0 0 0 / 13%), rgb(0 0 0 / 40%));
   --safari-accent: #0a84ff;
 
   /* Pas de trait entre les barres et la page, comme dans Safari. */
   --chrome-content-separator-color: transparent !important;
+  --content-area-shadow: none !important;
 
   /* Contour très fin et ombre douce autour des bulles. */
   --safari-shadow:
     0 0 0 0.5px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 45%)),
     0 1px 4px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 30%));
 
-  /* Liserés lumineux : un trait net en haut et en bas, suivi d'un léger halo.
-     Leur extinction vers les extrémités est faite par --safari-rim-fade. */
-  --safari-rim-tab:
-    inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 10%)),
-    inset 0 2px 1px -0.5px light-dark(transparent, rgb(255 255 255 / 8%)),
-    inset 0 5px 4px -3px light-dark(transparent, rgb(255 255 255 / 5%)),
-    inset 0 -1px 0 light-dark(#ffffff, rgb(255 255 255 / 11%)),
-    inset 0 -2px 2px -1px light-dark(transparent, rgb(255 255 255 / 7%));
+  /* Liserés de la barre d'adresse, qui s'éteignent vers les extrémités. */
   --safari-rim-field:
     inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 8%)),
     inset 0 3px 3px -2px light-dark(transparent, rgb(255 255 255 / 5%)),
@@ -103,26 +99,13 @@
 
 /* ------------------------------------------------------------- flou de KDE */
 
-/* « safari-blur » : KWin floute ce qu'il y a derrière la fenêtre ; la barre
-   devient légèrement translucide. « safari-start » : la page de départ est à
-   l'écran, plus aucune couche de Firefox ne doit cacher le fond. */
-:root[safari-blur] {
-  body {
-    background-color: transparent !important;
-  }
-
-  #navigator-toolbox {
-    background-color: var(--safari-glass-bg) !important;
-
-    &:-moz-window-inactive {
-      background-color: var(--safari-glass-bg-inactive) !important;
-    }
-  }
-}
-
+/* « safari-start » : la page de départ est à l'écran et KWin floute ce qu'il y a
+   derrière : plus aucune couche de Firefox ne doit cacher le fond. La barre du
+   haut, elle, reste opaque. */
 :root[safari-blur][safari-start] {
   --tabpanel-background-color: transparent !important;
 
+  body,
   #browser {
     background-color: transparent !important;
   }
@@ -131,13 +114,32 @@
 /* ----------------------------------------------------------- barre d'outils */
 
 #nav-bar {
-  padding-block: 5px 4px !important;
+  --toolbarbutton-inner-padding: 10px !important;
+  padding-block: 7px 6px !important;
+
+  /* Icônes plus grandes, dans des boutons de 36 px de haut. */
+  toolbarbutton > .toolbarbutton-icon {
+    box-sizing: border-box;
+    width: 36px !important;
+    height: 36px !important;
+    padding: 8px !important;
+  }
+
+  toolbarbutton > .toolbarbutton-badge-stack > .toolbarbutton-icon {
+    width: 20px !important;
+    height: 20px !important;
+    padding: 0 !important;
+  }
 }
 
 #nav-bar #urlbar-container {
-  --urlbar-min-height: 28px;
-  --urlbar-container-height: 30px;
-  --urlbar-height: 28px;
+  --urlbar-min-height: 36px;
+  --urlbar-container-height: 38px;
+  --urlbar-height: 36px;
+}
+
+#nav-bar #urlbar {
+  font-size: 14px !important;
 }
 
 :root[customtitlebar] #nav-bar {
@@ -194,7 +196,7 @@
   }
 
   &[focused] > .urlbar-background {
-    background-color: light-dark(#ffffff, #1f1f21) !important;
+    background-color: light-dark(#ffffff, #161618) !important;
     box-shadow: 0 0 0 3px rgb(10 132 255 / 45%) !important;
   }
 
@@ -300,14 +302,14 @@
   .titlebar-button > .toolbarbutton-icon {
     appearance: none !important;
     box-sizing: border-box;
-    width: 13px !important;
-    height: 13px !important;
+    width: 14px !important;
+    height: 14px !important;
     padding: 0 !important;
     border: 0.5px solid rgb(0 0 0 / 18%);
     border-radius: 50% !important;
     list-style-image: none !important;
     content: none;
-    background: var(--safari-light) center / 12px no-repeat !important;
+    background: var(--safari-light) center / 13px no-repeat !important;
   }
 
   .titlebar-buttonbox:hover .titlebar-button > .toolbarbutton-icon {
@@ -401,9 +403,9 @@
 }
 
 #tabbrowser-tabs[orient="horizontal"] {
-  --tab-min-height: 28px;
+  --tab-min-height: 30px;
   --tab-margin-block: 0px;
-  --tabstrip-min-height: 28px;
+  --tabstrip-min-height: 30px;
   --tab-min-width: 96px;
   /* Les onglets se partagent toute la largeur. */
   --tab-max-width: 100vw;
@@ -415,7 +417,7 @@
 
   .tabbrowser-tab > .tab-stack > .tab-background {
     margin-block: 0 !important;
-    min-height: 28px !important;
+    min-height: 30px !important;
     border: none !important;
     outline: none !important;
     border-radius: 999px !important;
@@ -428,24 +430,48 @@
     background-color: var(--safari-hover) !important;
   }
 
+  /* La pastille du sélecteur de Siri IA : aplat, sans verre liquide. */
   .tabbrowser-tab > .tab-stack > .tab-background:is([selected], [multiselected]) {
     position: relative;
-    background-color: var(--safari-pill) !important;
-    box-shadow: var(--safari-shadow) !important;
+    background-image: linear-gradient(
+      var(--safari-pill-top),
+      var(--safari-pill-bottom)
+    ) !important;
 
+    /* Liseré d'un pixel, plein en haut à gauche et en bas à droite, éteint aux
+       coins opposés (même tracé que CornerBorder.qml). */
     &::after {
       content: "";
       position: absolute;
       inset: 0;
       border-radius: inherit;
-      box-shadow: var(--safari-rim-tab);
-      mask-image: var(--safari-rim-fade);
+      padding: 1px;
+      background: linear-gradient(
+        225deg,
+        transparent,
+        var(--safari-pill-rim-end) 12%,
+        var(--safari-pill-rim) 32%,
+        var(--safari-pill-rim) 68%,
+        var(--safari-pill-rim-end) 88%,
+        transparent
+      );
+      mask:
+        linear-gradient(#000 0 0) content-box,
+        linear-gradient(#000 0 0);
+      mask-composite: exclude;
       pointer-events: none;
     }
 
     &:-moz-window-inactive::after {
       opacity: 0.45;
     }
+  }
+
+  .tabbrowser-tab:hover > .tab-stack > .tab-background:is([selected], [multiselected]) {
+    background-image: linear-gradient(
+      var(--safari-pill-hover-top),
+      var(--safari-pill-hover-bottom)
+    ) !important;
   }
 
   .tabbrowser-tab > .tab-stack > .tab-content {

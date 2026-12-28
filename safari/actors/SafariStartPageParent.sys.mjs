@@ -137,6 +137,88 @@ function getBundledIcons(win) {
   return bundledIcons;
 }
 
+/* Fond à mettre sous une grande icône. Une icône déjà arrondie ou ronde
+ * laisserait voir des angles : on les remplit avec la couleur de son propre
+ * bord. Seul un logo sur fond transparent est posé sur du blanc. */
+const fills = new Map();
+
+async function measureFill(win, url) {
+  const size = 32;
+  const image = new win.Image();
+  image.src = url;
+  await image.decode();
+  const context = new win.OffscreenCanvas(size, size).getContext("2d");
+  context.drawImage(image, 0, 0, size, size);
+  const { data } = context.getImageData(0, 0, size, size);
+  const pixel = (x, y) => {
+    const start = (y * size + x) * 4;
+    return data.subarray(start, start + 4);
+  };
+  const last = size - 1;
+  const corners = [
+    pixel(0, 0),
+    pixel(last, 0),
+    pixel(0, last),
+    pixel(last, last),
+  ];
+  if (corners.every(p => p[3] == 255)) {
+    return ""; // l'icône remplit sa case : aucun fond
+  }
+
+  // Boîte occupée par le dessin, et part réellement remplie.
+  let left = size;
+  let top = size;
+  let right = -1;
+  let bottom = -1;
+  let filled = 0;
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      if (pixel(x, y)[3] > 128) {
+        filled++;
+        left = Math.min(left, x);
+        top = Math.min(top, y);
+        right = Math.max(right, x);
+        bottom = Math.max(bottom, y);
+      }
+    }
+  }
+  const width = right - left + 1;
+  const height = bottom - top + 1;
+  const badge =
+    width >= 0.7 * size &&
+    height >= 0.7 * size &&
+    filled >= 0.7 * width * height;
+  if (!badge) {
+    return "#ffffff";
+  }
+  // Couleur du bord : plusieurs points par côté, puis la valeur du milieu,
+  // pour ignorer un motif qui touche le bord (le « f » de Facebook).
+  const edges = [];
+  for (const part of [0.3, 0.4, 0.5, 0.6, 0.7]) {
+    const x = Math.round(left + part * (width - 1));
+    const y = Math.round(top + part * (height - 1));
+    edges.push(
+      pixel(x, top + 1),
+      pixel(x, bottom - 1),
+      pixel(left + 1, y),
+      pixel(right - 1, y)
+    );
+  }
+  const median = i =>
+    edges.map(p => p[i]).sort((a, b) => a - b)[edges.length >> 1];
+  return `rgb(${median(0)} ${median(1)} ${median(2)})`;
+}
+
+function iconFill(win, url) {
+  if (!fills.has(url)) {
+    fills.set(
+      url,
+      measureFill(win, url).catch(() => "")
+    );
+  }
+  return fills.get(url);
+}
+
 async function addIcon(win, site, isFavorite) {
   const result = { ...site, host: hostOf(site.url), icon: "", small: false };
 
@@ -292,7 +374,15 @@ export class SafariStartPageParent extends JSWindowActorParent {
           getPrivacy(),
         ]);
         const decorate = (sites, isFavorite) =>
-          Promise.all(sites.map(site => addIcon(win, site, isFavorite)));
+          Promise.all(
+            sites.map(async site => {
+              const tile = await addIcon(win, site, isFavorite);
+              if (tile.icon && !tile.small) {
+                tile.fill = await iconFill(win, tile.icon);
+              }
+              return tile;
+            })
+          );
         const tiles = await decorate(favorites.slice(0, MAX_FAVORITES), true);
         // La page s'affiche tout de suite ; les icônes manquantes arrivent après.
         this.#downloadMissing(win, tiles);

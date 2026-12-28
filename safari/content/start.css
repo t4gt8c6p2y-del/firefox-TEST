@@ -6,9 +6,10 @@
   font: message-box;
   font-size: 13px;
 
-  /* Voile posé sur ce qu'on voit derrière la fenêtre (flouté par KDE). */
+  /* Voile posé sur ce qu'on voit derrière la fenêtre (flouté par KDE) : les
+     teintes de la barre latérale de Siri IA. */
   --base: light-dark(#f2f2f5, #222228);
-  --veil: light-dark(rgb(244 244 247 / 68%), rgb(28 28 34 / 67%));
+  --veil: light-dark(rgb(240 240 245 / 60%), rgb(43 43 46 / 55%));
   --card: light-dark(rgb(255 255 255 / 72%), rgb(255 255 255 / 17%));
   --box: light-dark(#ffffff, #000000);
   --text: light-dark(#1d1d1f, #ffffff);
@@ -25,6 +26,8 @@ html {
 
 body {
   margin: 0;
+  /* Toute la page 40 % plus grande. */
+  zoom: 1.4;
 }
 
 /* Fond fixe derrière la page. Sans flou de KDE : un dégradé opaque. */
@@ -73,7 +76,7 @@ main {
   gap: 29px;
   width: min(822px, 100% - 48px);
   margin-inline: auto;
-  padding-block: 82px 56px;
+  padding-block: 58px 56px;
 }
 
 h1 {
@@ -241,11 +244,6 @@ button:active {
   height: 54px;
   border-radius: 12px;
   overflow: hidden;
-
-  /* Fond blanc sous les icônes transparentes, comme dans Safari. */
-  &:has(img) {
-    background: #ffffff;
-  }
 
   img {
     width: 100%;
@@ -415,12 +413,15 @@ button:active {
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 1000px) {
   .privacy {
     grid-template-columns: 1fr;
     padding-left: 15px;
   }
 
+}
+
+@media (max-width: 720px) {
   .intro .art {
     display: none;
   }

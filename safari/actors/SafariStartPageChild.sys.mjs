@@ -194,7 +194,7 @@ export class SafariStartPageChild extends JSWindowActorChild {
     return card;
   }
 
-  #icon({ title, host, icon, small, color, ink, letter }) {
+  #icon({ title, host, icon, fill, small, color, ink, letter }) {
     const box = this.#element("span", "icon");
     if (icon) {
       const image = this.#element("img", small ? "small" : "");
@@ -203,6 +203,8 @@ export class SafariStartPageChild extends JSWindowActorChild {
       box.append(image);
       if (small) {
         box.classList.add("plate");
+      } else if (fill) {
+        box.style.backgroundColor = fill;
       }
     } else {
       box.classList.add("letter");

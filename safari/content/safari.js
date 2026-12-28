@@ -10,8 +10,9 @@ ChromeUtils.importESModule("resource:///actors/SafariStartup.sys.mjs");
 delayedStartupPromise.then(() => {
   const root = document.documentElement;
 
-  /* Vrai flou de KDE : la page de départ et les barres laissent voir ce qu'il y a
-   * derrière la fenêtre. Les sites web restent opaques. Voir SafariBlur.sys.mjs :
+  /* Vrai flou de KDE : la page de départ laisse voir ce qu'il y a derrière la
+   * fenêtre. La barre du haut et les sites web restent opaques. Voir
+   * SafariBlur.sys.mjs :
    * on ne fait qu'indiquer à KWin les zones à flouter. */
   function setUpBlur() {
     const { SafariBlur } = ChromeUtils.importESModule(
@@ -25,6 +26,7 @@ delayedStartupPromise.then(() => {
     let available = false;
     let scheduled = false;
     let applied = "";
+    let confirm = 0;
 
     function markBrowser(browser) {
       const see =
@@ -44,26 +46,23 @@ delayedStartupPromise.then(() => {
       );
     }
 
-    function rectangles(full) {
+    // La barre du haut est opaque : seule la page, en dessous, est à flouter.
+    function rectangles() {
       const style = getComputedStyle(document.body);
-      const top = Math.round(parseFloat(style.borderTopLeftRadius) || 0);
-      const bottom = full
-        ? Math.round(parseFloat(style.borderBottomLeftRadius) || 0)
-        : 0;
+      const radius = Math.round(parseFloat(style.borderBottomLeftRadius) || 0);
       const width = window.innerWidth;
-      const height = full
-        ? window.innerHeight
-        : Math.round(toolbox.getBoundingClientRect().bottom);
-      if (height <= top + bottom) {
+      const height = window.innerHeight;
+      // Deux pixels sous la barre, pour ne laisser aucun jour.
+      const top = Math.max(
+        0,
+        Math.floor(toolbox.getBoundingClientRect().bottom) - 2
+      );
+      if (height - top <= radius) {
         return [];
       }
-      const rects = [[0, top, width, height - top - bottom]];
-      for (let row = 0; row < top; row++) {
-        const x = inset(top, row);
-        rects.push([x, row, width - 2 * x, 1]);
-      }
-      for (let row = 0; row < bottom; row++) {
-        const x = inset(bottom, row);
+      const rects = [[0, top, width, height - top - radius]];
+      for (let row = 0; row < radius; row++) {
+        const x = inset(radius, row);
         rects.push([x, height - 1 - row, width - 2 * x, 1]);
       }
       return rects;
@@ -71,15 +70,19 @@ delayedStartupPromise.then(() => {
 
     function update() {
       scheduled = false;
-      const full = root.hasAttribute("safari-start");
-      const rects = available ? rectangles(full) : [];
+      const rects =
+        available && root.hasAttribute("safari-start") ? rectangles() : [];
       const key = JSON.stringify([rects, window.devicePixelRatio]);
       if (key == applied) {
         return;
       }
       applied = key;
+      clearTimeout(confirm);
       if (rects.length) {
         SafariBlur.apply(window, rects);
+        // Comme dans Siri IA : KWin ne tient parfois compte de la demande
+        // qu'une fois la fenêtre en place, on la renvoie un court instant après.
+        confirm = setTimeout(() => SafariBlur.apply(window, rects), 350);
       } else {
         SafariBlur.release(window);
       }
@@ -132,6 +135,7 @@ delayedStartupPromise.then(() => {
       () => {
         Services.prefs.removeObserver("safari.", check);
         observer.disconnect();
+        clearTimeout(confirm);
         SafariBlur.forget(window);
       },
       { once: true }

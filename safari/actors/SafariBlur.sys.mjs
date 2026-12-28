@@ -99,6 +99,7 @@ function openSystem() {
     ),
     typeName: fn(gobject, "g_type_name_from_instance", str, ptr),
     width: fn(gdk, "gdk_window_get_width", int, ptr),
+    redraw: fn(gdk, "gdk_window_invalidate_rect", nothing, ptr, ptr, int),
     scaleFactor: fn(gdk, "gdk_window_get_scale_factor", int, ptr),
   };
 }
@@ -321,17 +322,24 @@ function openWayland(system, display) {
       return isNull(surface) ? null : surface;
     },
     create: effect.create,
-    set(object, surface, rects) {
+    set(object, surface, rects, window) {
       const next = effect.set(object, surface, rects);
-      request(surface, 6); // wl_surface.commit
-      effect.retire?.(object);
+      // Comme les applications KDE, on demande à la bibliothèque graphique de
+      // redessiner la fenêtre : c'est elle qui valide la demande, au bon
+      // moment. La valider nous-mêmes pouvait tomber au milieu d'un
+      // redimensionnement.
+      system.redraw(window, null, 0);
       flush(wlDisplay);
       return next;
     },
-    remove(object, surface) {
+    retire(previous) {
+      effect.retire?.(previous);
+      flush(wlDisplay);
+    },
+    remove(object, surface, window) {
       effect.remove(object, surface);
       if (surface) {
-        request(surface, 6);
+        system.redraw(window, null, 0);
       }
       flush(wlDisplay);
     },
@@ -406,6 +414,7 @@ function openX11(system, display) {
     },
     surface: window => window,
     create: () => true,
+    retire() {},
     set(object, window, rects) {
       const values = ctypes.unsigned_long.array(rects.length * 4)(rects.flat());
       change(
@@ -512,6 +521,7 @@ export const SafariBlur = {
       // La surface change si la fenêtre a été masquée puis réaffichée.
       if (state && state.surface.toString() != surface.toString()) {
         driver.remove(state.object, null);
+        driver.retire(state.stale);
         state = null;
       }
       if (!state) {
@@ -522,6 +532,16 @@ export const SafariBlur = {
       // l'échelle d'affichage de KDE, même fractionnaire.
       const unit = system.width(native.inner) / win.innerWidth;
       const device = driver.pixels ? system.scaleFactor(native.top) : 1;
+      // Sous Wayland, KWin compte la zone à partir du bord visible de la
+      // fenêtre, pas du bord de sa surface (qui déborde de la largeur de
+      // l'ombre). Ajouter cette marge laissait une bande nette à gauche et en
+      // haut dès que la fenêtre n'était pas agrandie. Sous X11, il faut
+      // l'ajouter.
+      const fromVisibleEdge =
+        !driver.pixels &&
+        win.document.documentElement.hasAttribute("customtitlebar");
+      const offsetX = fromVisibleEdge ? 0 : native.left;
+      const offsetY = fromVisibleEdge ? 0 : native.upper;
       const object = driver.set(
         state.object,
         surface,
@@ -529,18 +549,25 @@ export const SafariBlur = {
           // On arrondit les bords, pour que les bandes restent jointives.
           const at = (value, shift) =>
             Math.max(0, Math.round((value * unit + shift) * device));
-          const left = at(x, native.left);
-          const top = at(y, native.upper);
+          const left = at(x, offsetX);
+          const top = at(y, offsetY);
           return [
             left,
             top,
-            at(x + width, native.left) - left,
-            at(y + height, native.upper) - top,
+            at(x + width, offsetX) - left,
+            at(y + height, offsetY) - top,
           ];
-        })
+        }),
+        native.top
       );
       // Certaines versions de KWin demandent un nouvel objet à chaque fois.
-      state.object = object ?? state.object;
+      // L'ancien n'est libéré qu'au changement suivant, quand le nouveau est
+      // sûrement en place : sans cela le flou clignote.
+      if (object && object !== state.object) {
+        driver.retire(state.stale);
+        state.stale = state.object;
+        state.object = object;
+      }
       return true;
     } catch (e) {
       console.error("Thème Safari, flou de KDE :", e);
@@ -561,7 +588,8 @@ export const SafariBlur = {
       const native = nativeWindow(win);
       const surface = native && backend.surface(native.top);
       const alive = surface && surface.toString() == state.surface.toString();
-      backend.remove(state.object, alive ? surface : null);
+      backend.remove(state.object, alive ? surface : null, native?.top);
+      backend.retire(state.stale);
     } catch (e) {
       console.error("Thème Safari, flou de KDE :", e);
     }
@@ -580,6 +608,7 @@ export const SafariBlur = {
     windows.delete(win);
     try {
       backend.remove(state.object, null);
+      backend.retire(state.stale);
     } catch (e) {
       console.error("Thème Safari, flou de KDE :", e);
     }
