@@ -47,15 +47,16 @@ delayedStartupPromise.then(() => {
     }
 
     // La barre du haut est opaque : seule la page, en dessous, est à flouter.
+    // La zone remonte un peu sous la barre : si KDE arrondit les angles du
+    // flou, cet arrondi reste caché et la page garde des angles droits.
     function rectangles() {
       const style = getComputedStyle(document.body);
       const radius = Math.round(parseFloat(style.borderBottomLeftRadius) || 0);
       const width = window.innerWidth;
       const height = window.innerHeight;
-      // Deux pixels sous la barre, pour ne laisser aucun jour.
       const top = Math.max(
         0,
-        Math.floor(toolbox.getBoundingClientRect().bottom) - 2
+        Math.floor(toolbox.getBoundingClientRect().bottom) - 32
       );
       if (height - top <= radius) {
         return [];
@@ -112,6 +113,52 @@ delayedStartupPromise.then(() => {
       refresh();
     }
 
+    /* Réduction par le bouton jaune : pendant l'animation, KWin coupe le flou
+     * et on verrait au travers de la fenêtre. On lui donne donc un fond plein
+     * juste avant de la réduire, et on l'enlève une fois revenue. */
+    let restoring = 0;
+    let minimizedAt = 0;
+
+    function minimize() {
+      clearTimeout(restoring);
+      minimizedAt = performance.now();
+      root.setAttribute("safari-solid", "true");
+      // Deux images, pour que le fond plein soit bien à l'écran.
+      requestAnimationFrame(() =>
+        requestAnimationFrame(() => setTimeout(() => window.minimize(), 30))
+      );
+    }
+
+    function restore() {
+      if (
+        !root.hasAttribute("safari-solid") ||
+        performance.now() - minimizedAt < 800
+      ) {
+        return;
+      }
+      clearTimeout(restoring);
+      // Le temps que KWin finisse l'animation de retour.
+      restoring = setTimeout(() => root.removeAttribute("safari-solid"), 450);
+    }
+
+    // Avant le gestionnaire de Firefox, qui réduirait tout de suite.
+    document.addEventListener(
+      "command",
+      event => {
+        if (
+          event.target.id == "cmd_minimizeWindow" &&
+          root.hasAttribute("safari-start")
+        ) {
+          event.stopPropagation();
+          minimize();
+        }
+      },
+      true
+    );
+    window.addEventListener("activate", restore);
+    // Au cas où la fenêtre reviendrait sans être activée.
+    window.addEventListener("mousemove", restore);
+
     gBrowser.addTabsProgressListener({
       onLocationChange(browser, webProgress) {
         if (webProgress.isTopLevel) {
@@ -136,6 +183,7 @@ delayedStartupPromise.then(() => {
         Services.prefs.removeObserver("safari.", check);
         observer.disconnect();
         clearTimeout(confirm);
+        clearTimeout(restoring);
         SafariBlur.forget(window);
       },
       { once: true }

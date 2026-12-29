@@ -11,6 +11,8 @@
   --base: light-dark(#f2f2f5, #222228);
   --veil: light-dark(rgb(240 240 245 / 60%), rgb(43 43 46 / 55%));
   --card: light-dark(rgb(255 255 255 / 72%), rgb(255 255 255 / 17%));
+  /* Cartes pleines (le gris des cartes de Safari). */
+  --card-solid: light-dark(#ffffff, #4b4a4d);
   --box: light-dark(#ffffff, #000000);
   --text: light-dark(#1d1d1f, #ffffff);
   --muted: light-dark(rgb(60 60 67 / 65%), rgb(235 235 245 / 55%));
@@ -279,6 +281,11 @@ button:active {
 }
 
 /* ----------------------------------------------------- consultés récemment */
+
+/* « Consultés récemment » et « Rapport de confidentialité » sont opaques. */
+.card:is(.recent, .empty, .privacy) {
+  background-color: var(--card-solid);
+}
 
 .empty {
   padding: 24px 16px 26px;

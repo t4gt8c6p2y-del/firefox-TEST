@@ -9,23 +9,17 @@
 /* ------------------------------------------------------------------ couleurs */
 
 :root {
-  /* Barre opaque gris foncé. L'onglet sélectionné reprend le sélecteur de
-     modèle de Siri IA : une pastille plate (#2a2a2f en haut, #212126 en bas)
-     bordée d'un fin liseré bleuté. */
-  --safari-bg: light-dark(#f4f4f5, #1e1e20);
-  --safari-bg-inactive: light-dark(#f7f7f8, #222224);
+  /* Barre du haut opaque et presque noire. Les onglets non sélectionnés forment
+     une seule bande un peu plus claire, et l'onglet sélectionné une bulle
+     cernée de fins liserés lumineux. */
+  --safari-bg: light-dark(#f4f4f5, #0d0c0d);
+  --safari-bg-inactive: light-dark(#f7f7f8, #0d0c0d);
   --safari-text: light-dark(#1d1d1f, #f5f5f7);
   --safari-text-dim: light-dark(#3c3c43, #c9c9ce);
-  --safari-field: light-dark(#e8e8ea, #2a2a2d);
-  --safari-track: light-dark(#e3e3e6, rgb(0 0 0 / 17%));
-  --safari-pill-top: light-dark(#ffffff, #2a2a2f);
-  --safari-pill-bottom: light-dark(#ffffff, #212126);
-  --safari-pill-hover-top: light-dark(#ffffff, #3a3a41);
-  --safari-pill-hover-bottom: light-dark(#f6f6f8, #313137);
-  /* Liseré de la pastille : couleur au plus fort, puis en bout de course. */
-  --safari-pill-rim: light-dark(rgb(60 70 90 / 22%), rgb(187 197 213 / 60%));
-  --safari-pill-rim-end: light-dark(rgb(60 70 90 / 8%), rgb(187 197 213 / 15%));
-  --safari-hover: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 5%));
+  --safari-field: light-dark(#e8e8ea, #272626);
+  --safari-track: light-dark(#e3e3e6, #202120);
+  --safari-pill: light-dark(#ffffff, #262626);
+  --safari-hover: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 2%));
   --safari-line: light-dark(rgb(0 0 0 / 13%), rgb(0 0 0 / 40%));
   --safari-accent: #0a84ff;
 
@@ -38,7 +32,14 @@
     0 0 0 0.5px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 45%)),
     0 1px 4px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 30%));
 
-  /* Liserés de la barre d'adresse, qui s'éteignent vers les extrémités. */
+  /* Liserés lumineux : un trait net en haut et en bas, suivi d'un léger halo.
+     Leur extinction vers les extrémités est faite par --safari-rim-fade. */
+  --safari-rim-tab:
+    inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 10%)),
+    inset 0 2px 1px -0.5px light-dark(transparent, rgb(255 255 255 / 8%)),
+    inset 0 5px 4px -3px light-dark(transparent, rgb(255 255 255 / 5%)),
+    inset 0 -1px 0 light-dark(#ffffff, rgb(255 255 255 / 11%)),
+    inset 0 -2px 2px -1px light-dark(transparent, rgb(255 255 255 / 7%));
   --safari-rim-field:
     inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 8%)),
     inset 0 3px 3px -2px light-dark(transparent, rgb(255 255 255 / 5%)),
@@ -111,6 +112,12 @@
   }
 }
 
+/* « safari-solid » : posé par safari.js le temps d'une réduction. KWin coupe
+   alors le flou, on remet donc un fond plein derrière la page. */
+:root[safari-blur][safari-start][safari-solid] #browser {
+  background-color: light-dark(#f2f2f5, #222228) !important;
+}
+
 /* ----------------------------------------------------------- barre d'outils */
 
 #nav-bar {
@@ -168,6 +175,8 @@
 
 #urlbar {
   color: var(--safari-text) !important;
+  /* Le même gris sous la liste de suggestions que dans la barre. */
+  --urlbar-background-color-focus: light-dark(#ffffff, #272626) !important;
 
   > .urlbar-background {
     background-color: var(--safari-field) !important;
@@ -196,13 +205,13 @@
   }
 
   &[focused] > .urlbar-background {
-    background-color: light-dark(#ffffff, #161618) !important;
+    background-color: light-dark(#ffffff, #272626) !important;
     box-shadow: 0 0 0 3px rgb(10 132 255 / 45%) !important;
   }
 
   /* Liste de suggestions ouverte : coins arrondis comme un panneau macOS. */
   &[open] > .urlbar-background {
-    background-color: light-dark(#ffffff, #2f2f31) !important;
+    background-color: light-dark(#ffffff, #272626) !important;
     border-radius: 18px !important;
     box-shadow:
       0 0 0 0.5px var(--safari-line),
@@ -339,9 +348,13 @@
   }
 }
 
-/* La page touche les barres, sans trait ni ombre. */
+/* La page touche les barres, sans trait ni ombre, avec des angles droits. */
 #tabbrowser-tabbox .browserContainer {
   border-block-start: none !important;
+}
+
+#tabbrowser-tabpanels > :not(.split-view-panel) .browserContainer {
+  border-radius: 0 !important;
 }
 
 #navigator-toolbox > #nav-bar {
@@ -430,48 +443,24 @@
     background-color: var(--safari-hover) !important;
   }
 
-  /* La pastille du sélecteur de Siri IA : aplat, sans verre liquide. */
   .tabbrowser-tab > .tab-stack > .tab-background:is([selected], [multiselected]) {
     position: relative;
-    background-image: linear-gradient(
-      var(--safari-pill-top),
-      var(--safari-pill-bottom)
-    ) !important;
+    background-color: var(--safari-pill) !important;
+    box-shadow: var(--safari-shadow) !important;
 
-    /* Liseré d'un pixel, plein en haut à gauche et en bas à droite, éteint aux
-       coins opposés (même tracé que CornerBorder.qml). */
     &::after {
       content: "";
       position: absolute;
       inset: 0;
       border-radius: inherit;
-      padding: 1px;
-      background: linear-gradient(
-        225deg,
-        transparent,
-        var(--safari-pill-rim-end) 12%,
-        var(--safari-pill-rim) 32%,
-        var(--safari-pill-rim) 68%,
-        var(--safari-pill-rim-end) 88%,
-        transparent
-      );
-      mask:
-        linear-gradient(#000 0 0) content-box,
-        linear-gradient(#000 0 0);
-      mask-composite: exclude;
+      box-shadow: var(--safari-rim-tab);
+      mask-image: var(--safari-rim-fade);
       pointer-events: none;
     }
 
     &:-moz-window-inactive::after {
       opacity: 0.45;
     }
-  }
-
-  .tabbrowser-tab:hover > .tab-stack > .tab-background:is([selected], [multiselected]) {
-    background-image: linear-gradient(
-      var(--safari-pill-hover-top),
-      var(--safari-pill-hover-bottom)
-    ) !important;
   }
 
   .tabbrowser-tab > .tab-stack > .tab-content {
