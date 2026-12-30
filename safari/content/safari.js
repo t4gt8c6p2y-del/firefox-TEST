@@ -29,6 +29,20 @@
   );
 }
 
+/* Une fenêtre qui remplit l'écran sans se déclarer maximisée doit elle aussi
+ * avoir des angles droits (voir safari.css). */
+{
+  const checkFilled = () => {
+    document.documentElement.toggleAttribute(
+      "safari-filled",
+      window.outerWidth >= window.screen.availWidth &&
+        window.outerHeight >= window.screen.availHeight
+    );
+  };
+  window.addEventListener("resize", checkFilled);
+  window.addEventListener("load", checkFilled, { once: true });
+}
+
 // Déclare la page de départ (une seule fois pour toute l'application).
 ChromeUtils.importESModule("resource:///actors/SafariStartup.sys.mjs");
 

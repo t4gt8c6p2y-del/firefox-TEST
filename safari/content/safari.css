@@ -516,3 +516,15 @@
     opacity: 1;
   }
 }
+
+/* Angles droits dès que la fenêtre est maximisée, en plein écran, collée à un
+   bord, ou remplit l'écran (safari-filled, posé par safari.js). */
+:root:is(
+    [sizemode="maximized"],
+    [sizemode="fullscreen"],
+    [tiled],
+    [safari-filled]
+  )
+  body {
+  border-radius: 0 !important;
+}

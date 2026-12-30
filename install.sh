@@ -89,7 +89,13 @@ if [[ ! -e $DATA/bootstrap-ok ]]; then
 fi
 
 say "Assemblage de Firefox"
-trap 'python3 safari/hooks.py remove' EXIT
+on_exit() {
+  local code=$?
+  python3 safari/hooks.py remove
+  [[ $code == 0 ]] ||
+    warn "Installation interrompue : c'est toujours l'ancienne version qui est installée."
+}
+trap on_exit EXIT
 python3 safari/hooks.py apply
 rm -f "$OBJ"/dist/firefox-*.tar.*
 had_obj=$([[ -d $OBJ ]] && echo oui || echo non)
@@ -182,4 +188,13 @@ DESKTOP
 remove_desktop_icons
 kbuildsycoca6 >/dev/null 2>&1 || true
 
-say "Terminé : « Firefox Safari » est dans le menu des applications (Internet)."
+# Vérifie que ce qui est installé contient bien le thème de ce dossier.
+installed=$(unzip -p "$DEST/browser/omni.ja" \
+  chrome/browser/content/browser/safari/settings.js 2>/dev/null || true)
+if [[ $installed == *pickScreenColor* ]]; then
+  say "Vérifié : la version installée contient les paramètres et la pipette."
+else
+  warn "Les paramètres sont introuvables dans la version installée : envoie ce message."
+fi
+
+say "Terminé : version « $(git log -1 --format='%s') » ($(git rev-parse --short HEAD)) dans le menu des applications (Internet)."
