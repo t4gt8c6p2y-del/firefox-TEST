@@ -2,7 +2,32 @@
 
 "use strict";
 
-/* global gBrowser, delayedStartupPromise, PrivateBrowsingUtils */
+/* global gBrowser, delayedStartupPromise, PrivateBrowsingUtils, PanelMultiView,
+   switchToTabHavingURI */
+
+/* Couleurs choisies dans les paramètres. Posées tout de suite, avant le premier
+ * affichage, pour ne pas voir les couleurs d'origine au démarrage. */
+{
+  const PREFIX = "safari.color.";
+  const applyColors = () => {
+    const { style } = document.documentElement;
+    for (const name of ["toolbar", "urlbar", "tab-selected", "tab"]) {
+      const value = Services.prefs.getStringPref(PREFIX + name, "");
+      if (/^#[0-9a-f]{6}$/i.test(value)) {
+        style.setProperty(`--safari-user-${name}`, value);
+      } else {
+        style.removeProperty(`--safari-user-${name}`);
+      }
+    }
+  };
+  applyColors();
+  Services.prefs.addObserver(PREFIX, applyColors);
+  window.addEventListener(
+    "unload",
+    () => Services.prefs.removeObserver(PREFIX, applyColors),
+    { once: true }
+  );
+}
 
 // Déclare la page de départ (une seule fois pour toute l'application).
 ChromeUtils.importESModule("resource:///actors/SafariStartup.sys.mjs");
@@ -176,11 +201,17 @@ delayedStartupPromise.then(() => {
     const observer = new ResizeObserver(refresh);
     observer.observe(toolbox);
 
-    Services.prefs.addObserver("safari.", check);
+    // Les couleurs ne changent rien au flou : inutile de tout recalculer.
+    const onPref = (subject, topic, name) => {
+      if (!name.startsWith("safari.color.")) {
+        check();
+      }
+    };
+    Services.prefs.addObserver("safari.", onPref);
     window.addEventListener(
       "unload",
       () => {
-        Services.prefs.removeObserver("safari.", check);
+        Services.prefs.removeObserver("safari.", onPref);
         observer.disconnect();
         clearTimeout(confirm);
         clearTimeout(restoring);
@@ -192,11 +223,32 @@ delayedStartupPromise.then(() => {
     check();
   }
 
-  setUpBlur();
+  // Un souci avec le flou ne doit pas priver du reste (menu, barre d'adresse).
+  try {
+    setUpBlur();
+  } catch (e) {
+    console.error(e);
+  }
+
+  const french = Services.locale.appLocaleAsBCP47.startsWith("fr");
+
+  // Menu ☰ : nos propres réglages, juste sous les « Paramètres » de Firefox.
+  const SETTINGS_URL = "chrome://browser/content/safari/settings.html";
+  const settingsTitle = french
+    ? "Paramètres de Firefox Safari"
+    : "Firefox Safari Settings";
+  const entry = document.createXULElement("toolbarbutton");
+  entry.id = "appMenu-safari-settings-button";
+  entry.className = "subviewbutton";
+  entry.setAttribute("label", settingsTitle);
+  entry.addEventListener("command", () =>
+    switchToTabHavingURI(SETTINGS_URL, true)
+  );
+  // getViewNode : le menu n'est construit qu'à sa première ouverture.
+  PanelMultiView.getViewNode(document, "appMenu-settings-button")?.after(entry);
 
   // Comme Safari, un onglet neuf s'appelle « Page de départ ».
   if (!PrivateBrowsingUtils.isWindowPrivate(window)) {
-    const french = Services.locale.appLocale?.startsWith("fr");
     const title = french ? "Page de départ" : "Start Page";
     const previous = gBrowser.tabContainer.emptyTabTitle;
     Object.defineProperty(gBrowser.tabContainer, "emptyTabTitle", {
@@ -230,7 +282,9 @@ delayedStartupPromise.then(() => {
 
   function update(uri) {
     let host = "";
-    if (uri && (uri.schemeIs("http") || uri.schemeIs("https"))) {
+    if (uri?.spec == SETTINGS_URL) {
+      host = settingsTitle;
+    } else if (uri && (uri.schemeIs("http") || uri.schemeIs("https"))) {
       host = uri.displayHostPort.replace(/^www\./, "");
     }
     label.textContent = host;

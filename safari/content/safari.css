@@ -9,16 +9,33 @@
 /* ------------------------------------------------------------------ couleurs */
 
 :root {
+  /* Couleurs d'origine du mode sombre. Chacune peut être changée dans les
+     paramètres de Firefox Safari (menu ☰) : safari.js pose alors la variable
+     --safari-user-… correspondante. */
+  --safari-default-toolbar: #141515;
+  --safari-default-urlbar: #2b2a2c;
+  --safari-default-tab-selected: #2a2b2b;
+  --safari-default-tab: #272626;
+
+  --safari-dark-toolbar: var(--safari-user-toolbar, var(--safari-default-toolbar));
+  --safari-dark-urlbar: var(--safari-user-urlbar, var(--safari-default-urlbar));
+  --safari-dark-tab-selected: var(
+    --safari-user-tab-selected,
+    var(--safari-default-tab-selected)
+  );
+  --safari-dark-tab: var(--safari-user-tab, var(--safari-default-tab));
+
   /* Barre du haut opaque et presque noire. Les onglets non sélectionnés forment
      une seule bande un peu plus claire, et l'onglet sélectionné une bulle
      cernée de fins liserés lumineux. */
-  --safari-bg: light-dark(#f4f4f5, #0d0c0d);
-  --safari-bg-inactive: light-dark(#f7f7f8, #0d0c0d);
+  --safari-bg: light-dark(#f4f4f5, var(--safari-dark-toolbar));
+  --safari-bg-inactive: light-dark(#f7f7f8, var(--safari-dark-toolbar));
   --safari-text: light-dark(#1d1d1f, #f5f5f7);
   --safari-text-dim: light-dark(#3c3c43, #c9c9ce);
-  --safari-field: light-dark(#e8e8ea, #272626);
-  --safari-track: light-dark(#e3e3e6, #202120);
-  --safari-pill: light-dark(#ffffff, #262626);
+  --safari-field: light-dark(#e8e8ea, var(--safari-dark-urlbar));
+  --safari-field-focus: light-dark(#ffffff, var(--safari-dark-urlbar));
+  --safari-track: light-dark(#e3e3e6, var(--safari-dark-tab));
+  --safari-pill: light-dark(#ffffff, var(--safari-dark-tab-selected));
   --safari-hover: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 2%));
   --safari-line: light-dark(rgb(0 0 0 / 13%), rgb(0 0 0 / 40%));
   --safari-accent: #0a84ff;
@@ -176,7 +193,7 @@
 #urlbar {
   color: var(--safari-text) !important;
   /* Le même gris sous la liste de suggestions que dans la barre. */
-  --urlbar-background-color-focus: light-dark(#ffffff, #272626) !important;
+  --urlbar-background-color-focus: var(--safari-field-focus) !important;
 
   > .urlbar-background {
     background-color: var(--safari-field) !important;
@@ -205,13 +222,13 @@
   }
 
   &[focused] > .urlbar-background {
-    background-color: light-dark(#ffffff, #272626) !important;
+    background-color: var(--safari-field-focus) !important;
     box-shadow: 0 0 0 3px rgb(10 132 255 / 45%) !important;
   }
 
   /* Liste de suggestions ouverte : coins arrondis comme un panneau macOS. */
   &[open] > .urlbar-background {
-    background-color: light-dark(#ffffff, #272626) !important;
+    background-color: var(--safari-field-focus) !important;
     border-radius: 18px !important;
     box-shadow:
       0 0 0 0.5px var(--safari-line),

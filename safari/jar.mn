@@ -5,3 +5,6 @@ browser.jar:
         content/browser/safari/safari.js     (content/safari.js)
         content/browser/safari/start.html    (content/start.html)
         content/browser/safari/start.css     (content/start.css)
+        content/browser/safari/settings.html (content/settings.html)
+        content/browser/safari/settings.js   (content/settings.js)
+        content/browser/safari/settings.css  (content/settings.css)
