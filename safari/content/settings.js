@@ -41,19 +41,11 @@ function save(name, color) {
   }
 }
 
-/* La pipette de KDE (KWin) vise n'importe quel pixel de l'écran, donc aussi
- * les autres fenêtres. Renvoie « #rrggbb », ou null si on annule avec Échap. */
-async function pickScreenColor() {
+/* Lance une commande du système et rend ce qu'elle a écrit. */
+async function run(command, args) {
   const proc = await Subprocess.call({
-    command: await Subprocess.pathSearch("gdbus"),
-    arguments: [
-      "call",
-      "--session",
-      "--timeout=120",
-      "--dest=org.kde.KWin",
-      "--object-path=/ColorPicker",
-      "--method=org.kde.kwin.ColorPicker.pick",
-    ],
+    command: await Subprocess.pathSearch(command),
+    arguments: args,
     stderr: "pipe",
   });
   const readAll = async pipe => {
@@ -69,6 +61,27 @@ async function pickScreenColor() {
     readAll(proc.stderr),
   ]);
   await proc.wait();
+  return { output, error };
+}
+
+const askKWin = (path, method, ...args) =>
+  run("gdbus", [
+    "call",
+    "--session",
+    "--timeout=120",
+    "--dest=org.kde.KWin",
+    `--object-path=${path}`,
+    `--method=${method}`,
+    ...args,
+  ]);
+
+/* La pipette de KDE (KWin) vise n'importe quel pixel de l'écran, donc aussi
+ * les autres fenêtres. Renvoie « #rrggbb », ou null si on annule avec Échap. */
+async function pickScreenColor() {
+  const { output, error } = await askKWin(
+    "/ColorPicker",
+    "org.kde.kwin.ColorPicker.pick"
+  );
 
   // Réponse de KWin : un entier ARGB, par exemple « ((uint32 4279506197,),) ».
   const match = /uint32 (\d+)/.exec(output);
@@ -182,3 +195,80 @@ window.addEventListener(
   { once: true }
 );
 render();
+
+/* ------------------------------------------------------------ diagnostic */
+
+// Effets de KDE chargés qui arrondissent les fenêtres.
+async function roundingEffects() {
+  try {
+    const { output, error } = await askKWin(
+      "/Effects",
+      "org.freedesktop.DBus.Properties.Get",
+      "org.kde.kwin.Effects",
+      "loadedEffects"
+    );
+    if (!output) {
+      return `inconnu (${error.trim()})`;
+    }
+    const names = [...output.matchAll(/'([^']+)'/g)]
+      .map(match => match[1])
+      .filter(name => /corner|round|shape/i.test(name));
+    if (!names.length) {
+      return "aucun";
+    }
+    let text = names.join(", ");
+    if (names.some(name => /shapecorners/i.test(name))) {
+      // Outil de KDE absent : on garde au moins le nom de l'effet.
+      const setting = await run("kreadconfig6", [
+        "--file=kwinrc",
+        "--group=Round-Corners",
+        "--key=DisableRoundMaximize",
+      ]).catch(() => null);
+      if (setting) {
+        const off = setting.output.trim() == "false";
+        text += `\nAngles droits en maximisé (réglage de l’effet) : ${off ? "NON" : "oui"}`;
+      }
+    }
+    return text;
+  } catch (e) {
+    return `inconnu (${e.message})`;
+  }
+}
+
+const effects = roundingEffects();
+
+async function diagnose() {
+  const kde = await effects;
+  const root = browserWindow.document.documentElement;
+  const body = browserWindow.getComputedStyle(browserWindow.document.body);
+  const { screen } = browserWindow;
+  document.getElementById("diagnostic").textContent = [
+    `Firefox ${Services.appinfo.version}`,
+    `État de la fenêtre : ${root.getAttribute("sizemode")}${
+      root.hasAttribute("tiled") ? ", collée" : ""
+    }`,
+    `Taille : ${browserWindow.outerWidth} × ${browserWindow.outerHeight}, écran : ${screen.width} × ${screen.height}`,
+    `Arrondi dessiné par Firefox : ${body.borderBottomRightRadius}`,
+    `Effets KDE qui arrondissent : ${kde}`,
+  ].join("\n");
+}
+
+// La taille change avant que l'état soit connu : on relit un instant après.
+let pending = 0;
+function refreshDiagnostic() {
+  clearTimeout(pending);
+  pending = setTimeout(diagnose, 200);
+}
+for (const type of ["resize", "sizemodechange"]) {
+  browserWindow.addEventListener(type, refreshDiagnostic);
+}
+window.addEventListener(
+  "unload",
+  () => {
+    for (const type of ["resize", "sizemodechange"]) {
+      browserWindow.removeEventListener(type, refreshDiagnostic);
+    }
+  },
+  { once: true }
+);
+diagnose();

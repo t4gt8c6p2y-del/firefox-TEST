@@ -2,7 +2,7 @@
 
 "use strict";
 
-/* global gBrowser, delayedStartupPromise, PrivateBrowsingUtils, PanelMultiView,
+/* global gBrowser, delayedStartupPromise, PrivateBrowsingUtils,
    switchToTabHavingURI */
 
 /* Couleurs choisies dans les paramètres. Posées tout de suite, avant le premier
@@ -41,6 +41,53 @@
   };
   window.addEventListener("resize", checkFilled);
   window.addEventListener("load", checkFilled, { once: true });
+}
+
+const safariFrench = Services.locale.appLocaleAsBCP47.startsWith("fr");
+const safariSettings = {
+  url: "chrome://browser/content/safari/settings.html",
+  title: safariFrench
+    ? "Paramètres de Firefox Safari"
+    : "Firefox Safari Settings",
+};
+
+/* Menu ☰ : nos réglages sous les « Paramètres » de Firefox. L'entrée est posée
+ * au moment où le menu s'ouvre, dans le menu réellement affiché. */
+{
+  const addEntry = () => {
+    const view = document.getElementById("appMenu-mainView");
+    if (!view || view.querySelector("#appMenu-safari-settings-button")) {
+      return;
+    }
+    const entry = document.createXULElement("toolbarbutton");
+    entry.id = "appMenu-safari-settings-button";
+    entry.className = "subviewbutton";
+    entry.setAttribute("label", safariSettings.title);
+    entry.addEventListener("command", () =>
+      switchToTabHavingURI(safariSettings.url, true)
+    );
+    const settings = view.querySelector("#appMenu-settings-button");
+    if (settings) {
+      settings.after(entry);
+    } else {
+      view.querySelector(".panel-subview-body")?.append(entry);
+    }
+  };
+  for (const [type, id] of [
+    ["ViewShowing", "appMenu-mainView"],
+    ["popupshowing", "appMenu-popup"],
+    ["popupshown", "appMenu-popup"],
+  ]) {
+    document.addEventListener(
+      type,
+      event => {
+        if (event.target.id == id) {
+          addEntry();
+        }
+      },
+      true
+    );
+  }
 }
 
 // Déclare la page de départ (une seule fois pour toute l'application).
@@ -244,26 +291,9 @@ delayedStartupPromise.then(() => {
     console.error(e);
   }
 
-  const french = Services.locale.appLocaleAsBCP47.startsWith("fr");
-
-  // Menu ☰ : nos propres réglages, juste sous les « Paramètres » de Firefox.
-  const SETTINGS_URL = "chrome://browser/content/safari/settings.html";
-  const settingsTitle = french
-    ? "Paramètres de Firefox Safari"
-    : "Firefox Safari Settings";
-  const entry = document.createXULElement("toolbarbutton");
-  entry.id = "appMenu-safari-settings-button";
-  entry.className = "subviewbutton";
-  entry.setAttribute("label", settingsTitle);
-  entry.addEventListener("command", () =>
-    switchToTabHavingURI(SETTINGS_URL, true)
-  );
-  // getViewNode : le menu n'est construit qu'à sa première ouverture.
-  PanelMultiView.getViewNode(document, "appMenu-settings-button")?.after(entry);
-
   // Comme Safari, un onglet neuf s'appelle « Page de départ ».
   if (!PrivateBrowsingUtils.isWindowPrivate(window)) {
-    const title = french ? "Page de départ" : "Start Page";
+    const title = safariFrench ? "Page de départ" : "Start Page";
     const previous = gBrowser.tabContainer.emptyTabTitle;
     Object.defineProperty(gBrowser.tabContainer, "emptyTabTitle", {
       get: () => title,
@@ -296,8 +326,8 @@ delayedStartupPromise.then(() => {
 
   function update(uri) {
     let host = "";
-    if (uri?.spec == SETTINGS_URL) {
-      host = settingsTitle;
+    if (uri?.spec == safariSettings.url) {
+      host = safariSettings.title;
     } else if (uri && (uri.schemeIs("http") || uri.schemeIs("https"))) {
       host = uri.displayHostPort.replace(/^www\./, "");
     }

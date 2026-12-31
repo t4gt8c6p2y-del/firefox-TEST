@@ -84,6 +84,19 @@ input[type="color"] {
   }
 }
 
+#reset-all + h2 {
+  margin-top: 32px;
+}
+
+pre {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: 10px;
+  white-space: pre-wrap;
+  user-select: text;
+  background-color: light-dark(#ffffff, #2a2a2c);
+}
+
 button:disabled {
   opacity: 0.3;
 }

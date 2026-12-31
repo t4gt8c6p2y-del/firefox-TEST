@@ -39,6 +39,7 @@
   --safari-hover: light-dark(rgb(0 0 0 / 5%), rgb(255 255 255 / 2%));
   --safari-line: light-dark(rgb(0 0 0 / 13%), rgb(0 0 0 / 40%));
   --safari-accent: #0a84ff;
+  --safari-separator: light-dark(rgb(0 0 0 / 16%), rgb(255 255 255 / 16%));
 
   /* Pas de trait entre les barres et la page, comme dans Safari. */
   --chrome-content-separator-color: transparent !important;
@@ -52,16 +53,16 @@
   /* Liserés lumineux : un trait net en haut et en bas, suivi d'un léger halo.
      Leur extinction vers les extrémités est faite par --safari-rim-fade. */
   --safari-rim-tab:
-    inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 10%)),
-    inset 0 2px 1px -0.5px light-dark(transparent, rgb(255 255 255 / 8%)),
-    inset 0 5px 4px -3px light-dark(transparent, rgb(255 255 255 / 5%)),
-    inset 0 -1px 0 light-dark(#ffffff, rgb(255 255 255 / 11%)),
-    inset 0 -2px 2px -1px light-dark(transparent, rgb(255 255 255 / 7%));
+    inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 17%)),
+    inset 0 2px 1px -0.5px light-dark(transparent, rgb(255 255 255 / 12%)),
+    inset 0 5px 4px -3px light-dark(transparent, rgb(255 255 255 / 7%)),
+    inset 0 -1px 0 light-dark(#ffffff, rgb(255 255 255 / 18%)),
+    inset 0 -2px 2px -1px light-dark(transparent, rgb(255 255 255 / 11%));
   --safari-rim-field:
-    inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 8%)),
-    inset 0 3px 3px -2px light-dark(transparent, rgb(255 255 255 / 5%)),
-    inset 0 -1px 0 light-dark(#ffffff, rgb(255 255 255 / 7%)),
-    inset 0 -3px 3px -2px light-dark(transparent, rgb(255 255 255 / 4%));
+    inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 14%)),
+    inset 0 3px 3px -2px light-dark(transparent, rgb(255 255 255 / 8%)),
+    inset 0 -1px 0 light-dark(#ffffff, rgb(255 255 255 / 12%)),
+    inset 0 -3px 3px -2px light-dark(transparent, rgb(255 255 255 / 7%));
   --safari-rim-fade: linear-gradient(
     to right,
     transparent 2px,
@@ -456,6 +457,26 @@
     box-shadow: none !important;
   }
 
+  /* Le chargement ne se voit que dans la barre d'adresse. */
+  .tab-throbber,
+  .tab-icon-pending,
+  .tab-loading-burst {
+    display: none !important;
+  }
+
+  /* Trait entre deux onglets non sélectionnés : jamais contre l'onglet
+     sélectionné ou survolé, ni aux extrémités de la bande. */
+  .tabbrowser-tab:not([selected], [visuallyselected], [multiselected], :hover)
+    + .tabbrowser-tab:not(
+      [selected],
+      [visuallyselected],
+      [multiselected],
+      :hover
+    ) {
+    background: linear-gradient(var(--safari-separator), var(--safari-separator))
+      left center / 1px 16px no-repeat;
+  }
+
   .tabbrowser-tab:hover > .tab-stack > .tab-background:not([selected], [multiselected]) {
     background-color: var(--safari-hover) !important;
   }
@@ -527,4 +548,15 @@
   )
   body {
   border-radius: 0 !important;
+}
+
+/* Fenêtre agrandie : fond plein jusque dans les coins (sauf sur la page de
+   départ floutée, qui doit rester transparente). */
+:root:is(
+    [sizemode="maximized"],
+    [sizemode="fullscreen"],
+    [tiled],
+    [safari-filled]
+  ):not([safari-blur][safari-start]) {
+  background-color: var(--safari-bg) !important;
 }

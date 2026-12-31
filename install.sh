@@ -188,13 +188,17 @@ DESKTOP
 remove_desktop_icons
 kbuildsycoca6 >/dev/null 2>&1 || true
 
-# Vérifie que ce qui est installé contient bien le thème de ce dossier.
-installed=$(unzip -p "$DEST/browser/omni.ja" \
-  chrome/browser/content/browser/safari/settings.js 2>/dev/null || true)
-if [[ $installed == *pickScreenColor* ]]; then
-  say "Vérifié : la version installée contient les paramètres et la pipette."
+# Vérifie que ce qui est installé est bien le thème de ce dossier.
+different=""
+for file in safari.js safari.css settings.js; do
+  installed=$(unzip -p "$DEST/browser/omni.ja" \
+    "chrome/browser/content/browser/safari/$file" 2>/dev/null || true)
+  [[ $installed == "$(cat "safari/content/$file")" ]] || different+=" $file"
+done
+if [[ -z $different ]]; then
+  say "Vérifié : la version installée correspond à ton dossier."
 else
-  warn "Les paramètres sont introuvables dans la version installée : envoie ce message."
+  warn "La version installée diffère de ton dossier :$different (envoie ce message)."
 fi
 
 say "Terminé : version « $(git log -1 --format='%s') » ($(git rev-parse --short HEAD)) dans le menu des applications (Internet)."
