@@ -50,29 +50,16 @@
     0 0 0 0.5px light-dark(rgb(0 0 0 / 10%), rgb(0 0 0 / 45%)),
     0 1px 4px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 30%));
 
-  /* Liserés lumineux : en haut et en bas, une bande douce d'environ 4 px,
-     la plus claire au bord. Les mêmes pour l'onglet et la barre d'adresse.
-     Leur extinction vers les extrémités est faite par --safari-rim-fade. */
-  --safari-rim-tab:
-    inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / 10%)),
-    inset 0 2px 0 light-dark(transparent, rgb(255 255 255 / 6%)),
-    inset 0 3px 1px light-dark(transparent, rgb(255 255 255 / 4%)),
-    inset 0 4px 2px light-dark(transparent, rgb(255 255 255 / 2.5%)),
-    inset 0 -1px 0 light-dark(#ffffff, rgb(255 255 255 / 9%)),
-    inset 0 -2px 0 light-dark(transparent, rgb(255 255 255 / 5%)),
-    inset 0 -3px 1px light-dark(transparent, rgb(255 255 255 / 3%)),
-    inset 0 -4px 2px light-dark(transparent, rgb(255 255 255 / 2%));
-  --safari-rim-field: var(--safari-rim-tab);
+  /* Le liseré suit les arrondis et s'amincit de lui-même sur les côtés : on ne
+     fait que l'adoucir un peu aux deux bouts. */
   --safari-rim-fade: linear-gradient(
     to right,
-    transparent 2px,
-    rgb(0 0 0 / 30%) 10px,
-    rgb(0 0 0 / 80%) 20px,
-    black 32px,
-    black calc(100% - 32px),
-    rgb(0 0 0 / 80%) calc(100% - 20px),
-    rgb(0 0 0 / 30%) calc(100% - 10px),
-    transparent calc(100% - 2px)
+    rgb(0 0 0 / 15%),
+    rgb(0 0 0 / 65%) 7px,
+    black 16px,
+    black calc(100% - 16px),
+    rgb(0 0 0 / 65%) calc(100% - 7px),
+    rgb(0 0 0 / 15%)
   );
 }
 
@@ -208,7 +195,6 @@
       position: absolute;
       inset: 0;
       border-radius: inherit;
-      box-shadow: var(--safari-rim-field);
       mask-image: var(--safari-rim-fade);
       pointer-events: none;
     }
@@ -491,7 +477,6 @@
       position: absolute;
       inset: 0;
       border-radius: inherit;
-      box-shadow: var(--safari-rim-tab);
       mask-image: var(--safari-rim-fade);
       pointer-events: none;
     }
@@ -559,4 +544,49 @@
     [safari-filled]
   ):not([safari-blur][safari-start]) {
   background-color: var(--safari-bg) !important;
+}
+
+/* ---------------------------------------------------------------- Liserés */
+
+/* En haut et en bas, une bande douce d'environ 4 px, la plus claire au bord.
+   Son intensité se règle dans les paramètres de Firefox Safari (1 = origine),
+   à part pour la barre d'adresse et pour l'onglet sélectionné. */
+#urlbar > .urlbar-background::after {
+  --safari-rim-strength: var(--safari-rim-urlbar-strength, 1);
+}
+
+#tabbrowser-tabs[orient="horizontal"] .tab-background::after {
+  --safari-rim-strength: var(--safari-rim-tab-strength, 1);
+}
+
+#urlbar > .urlbar-background::after,
+#tabbrowser-tabs[orient="horizontal"] .tab-background::after {
+  box-shadow:
+    inset 0 1px 0 light-dark(#ffffff, rgb(255 255 255 / calc(10% * var(--safari-rim-strength)))),
+    inset 0 2px 0 light-dark(transparent, rgb(255 255 255 / calc(6% * var(--safari-rim-strength)))),
+    inset 0 3px 1px light-dark(transparent, rgb(255 255 255 / calc(4% * var(--safari-rim-strength)))),
+    inset 0 4px 2px light-dark(transparent, rgb(255 255 255 / calc(2.5% * var(--safari-rim-strength)))),
+    inset 0 -1px 0 light-dark(#ffffff, rgb(255 255 255 / calc(9% * var(--safari-rim-strength)))),
+    inset 0 -2px 0 light-dark(transparent, rgb(255 255 255 / calc(5% * var(--safari-rim-strength)))),
+    inset 0 -3px 1px light-dark(transparent, rgb(255 255 255 / calc(3% * var(--safari-rim-strength)))),
+    inset 0 -4px 2px light-dark(transparent, rgb(255 255 255 / calc(2% * var(--safari-rim-strength))));
+}
+
+/* ------------------------------------------------ Menu ☰ dans l'adresse */
+
+/* La loupe laisse sa place au menu (déplacé là par safari.js). Elle ne
+   revient que pendant une recherche ciblée (@bookmarks…), qu'elle indique. */
+#urlbar:not([searchmode]) .searchmode-switcher {
+  display: none !important;
+}
+
+#urlbar #PanelUI-button {
+  align-self: center;
+  margin: 0;
+  padding: 0;
+
+  > #PanelUI-menu-button {
+    margin: 0;
+    padding: 0 4px;
+  }
 }

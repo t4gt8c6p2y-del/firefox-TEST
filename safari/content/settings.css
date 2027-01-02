@@ -84,6 +84,22 @@ input[type="color"] {
   }
 }
 
+#rims strong {
+  flex: 1;
+}
+
+input[type="range"] {
+  width: 220px;
+  accent-color: #0a84ff;
+}
+
+output {
+  width: 6ch;
+  white-space: nowrap;
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
 #reset-all + h2 {
   margin-top: 32px;
 }

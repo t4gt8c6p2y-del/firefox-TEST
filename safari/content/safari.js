@@ -19,26 +19,33 @@ function safariStep(run) {
   }
 }
 
-/* Couleurs choisies dans les paramètres. Posées tout de suite, avant le premier
- * affichage, pour ne pas voir les couleurs d'origine au démarrage. */
+/* Couleurs et liserés choisis dans les paramètres. Posés tout de suite, avant
+ * le premier affichage, pour ne pas voir l'aspect d'origine au démarrage. */
 safariStep(() => {
-  const PREFIX = "safari.color.";
-  const applyColors = () => {
+  const apply = () => {
     const { style } = document.documentElement;
     for (const name of ["toolbar", "urlbar", "tab-selected", "tab"]) {
-      const value = Services.prefs.getStringPref(PREFIX + name, "");
+      const value = Services.prefs.getStringPref("safari.color." + name, "");
       if (/^#[0-9a-f]{6}$/i.test(value)) {
         style.setProperty(`--safari-user-${name}`, value);
       } else {
         style.removeProperty(`--safari-user-${name}`);
       }
     }
+    // Intensité des liserés, en pourcentage de l'origine.
+    for (const name of ["urlbar", "tab"]) {
+      const value = Services.prefs.getIntPref("safari.rim." + name, 100);
+      style.setProperty(
+        `--safari-rim-${name}-strength`,
+        Math.min(Math.max(value, 0), 300) / 100
+      );
+    }
   };
-  applyColors();
-  Services.prefs.addObserver(PREFIX, applyColors);
+  apply();
+  Services.prefs.addObserver("safari.", apply);
   window.addEventListener(
     "unload",
-    () => Services.prefs.removeObserver(PREFIX, applyColors),
+    () => Services.prefs.removeObserver("safari.", apply),
     { once: true }
   );
 });
@@ -273,9 +280,9 @@ delayedStartupPromise.then(() => {
     const observer = new ResizeObserver(refresh);
     observer.observe(toolbox);
 
-    // Les couleurs ne changent rien au flou : inutile de tout recalculer.
+    // Les couleurs et liserés ne changent rien au flou : inutile de recalculer.
     const onPref = (subject, topic, name) => {
-      if (!name.startsWith("safari.color.")) {
+      if (!/^safari\.(color|rim)\./.test(name)) {
         check();
       }
     };
@@ -296,6 +303,16 @@ delayedStartupPromise.then(() => {
   }
 
   safariStep(setUpBlur);
+
+  // Le ☰ de Firefox prend, à gauche de l'adresse, la place de la loupe. Les
+  // petites fenêtres surgissantes, sans barre d'outils, n'en ont pas.
+  safariStep(() => {
+    const menu = document.getElementById("PanelUI-button");
+    const field = document.querySelector("#urlbar .urlbar-input-container");
+    if (window.toolbar.visible && menu && field) {
+      field.prepend(menu);
+    }
+  });
 
   // Comme Safari, un onglet neuf s'appelle « Page de départ ».
   safariStep(() => {

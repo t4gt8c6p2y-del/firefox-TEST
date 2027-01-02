@@ -182,9 +182,71 @@ function render() {
   }
 }
 
+/* -------------------------------------------------------------- liserés */
+
+// En pourcentage de l'intensité d'origine.
+const RIM_PREFIX = "safari.rim.";
+const RIMS = [
+  ["urlbar", "Barre d’adresse"],
+  ["tab", "Onglet sélectionné"],
+];
+
+const rims = RIMS.map(([name, label]) => {
+  const slider = element("input", {
+    type: "range",
+    min: 0,
+    max: 300,
+    step: 10,
+    ariaLabel: `Intensité du liseré : ${label}`,
+  });
+  const percent = element("output", {});
+  const reset = element("button", {
+    type: "button",
+    className: "reset",
+    textContent: "↺",
+    title: "Intensité d’origine",
+    ariaLabel: `Intensité d’origine : ${label}`,
+  });
+  slider.addEventListener("input", () => {
+    const value = Number(slider.value);
+    if (value == 100) {
+      Services.prefs.clearUserPref(RIM_PREFIX + name);
+    } else {
+      Services.prefs.setIntPref(RIM_PREFIX + name, value);
+    }
+  });
+  reset.addEventListener("click", () =>
+    Services.prefs.clearUserPref(RIM_PREFIX + name)
+  );
+
+  const row = element("li", {});
+  row.append(element("strong", { textContent: label }), slider, percent, reset);
+  document.getElementById("rims").append(row);
+  return { name, slider, percent, reset };
+});
+
+function renderRims() {
+  for (const { name, slider, percent, reset } of rims) {
+    const value = Services.prefs.getIntPref(RIM_PREFIX + name, 100);
+    slider.value = value;
+    percent.textContent = `${value} %`;
+    reset.disabled = !Services.prefs.prefHasUserValue(RIM_PREFIX + name);
+  }
+}
+Services.prefs.addObserver(RIM_PREFIX, renderRims);
+window.addEventListener(
+  "unload",
+  () => Services.prefs.removeObserver(RIM_PREFIX, renderRims),
+  { once: true }
+);
+renderRims();
+
 document.getElementById("reset-all").addEventListener("click", () => {
   for (const { name } of rows) {
     Services.prefs.clearUserPref(PREFIX + name);
+  }
+  for (const { name } of rims) {
+    Services.prefs.clearUserPref(RIM_PREFIX + name);
   }
 });
 
