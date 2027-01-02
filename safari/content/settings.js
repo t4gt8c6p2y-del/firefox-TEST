@@ -237,6 +237,20 @@ async function roundingEffects() {
 
 const effects = roundingEffects();
 
+// Erreurs du thème depuis le démarrage : une panne se voit sans chercher.
+function themeErrors() {
+  const found = Services.console
+    .getMessageArray()
+    .filter(
+      message =>
+        message instanceof Ci.nsIScriptError &&
+        !(message.flags & Ci.nsIScriptError.warningFlag) &&
+        /content\/safari\/|actors\/Safari/.test(message.sourceName)
+    )
+    .map(message => `${message.errorMessage} (ligne ${message.lineNumber})`);
+  return [...new Set(found)].slice(0, 4).join("\n") || "aucune";
+}
+
 async function diagnose() {
   const kde = await effects;
   const root = browserWindow.document.documentElement;
@@ -250,6 +264,7 @@ async function diagnose() {
     `Taille : ${browserWindow.outerWidth} × ${browserWindow.outerHeight}, écran : ${screen.width} × ${screen.height}`,
     `Arrondi dessiné par Firefox : ${body.borderBottomRightRadius}`,
     `Effets KDE qui arrondissent : ${kde}`,
+    `Erreurs du thème : ${themeErrors()}`,
   ].join("\n");
 }
 

@@ -5,9 +5,23 @@
 /* global gBrowser, delayedStartupPromise, PrivateBrowsingUtils,
    switchToTabHavingURI */
 
+// Déclare la page de départ (une seule fois pour toute l'application).
+// En premier : rien de ce qui suit ne doit pouvoir l'empêcher.
+ChromeUtils.importESModule("resource:///actors/SafariStartup.sys.mjs");
+
+/* Chaque fonction du thème est lancée à part : si Firefox change et que l'une
+ * échoue, les autres continuent. L'erreur s'affiche dans les paramètres. */
+function safariStep(run) {
+  try {
+    run();
+  } catch (e) {
+    console.error(e);
+  }
+}
+
 /* Couleurs choisies dans les paramètres. Posées tout de suite, avant le premier
  * affichage, pour ne pas voir les couleurs d'origine au démarrage. */
-{
+safariStep(() => {
   const PREFIX = "safari.color.";
   const applyColors = () => {
     const { style } = document.documentElement;
@@ -27,11 +41,11 @@
     () => Services.prefs.removeObserver(PREFIX, applyColors),
     { once: true }
   );
-}
+});
 
 /* Une fenêtre qui remplit l'écran sans se déclarer maximisée doit elle aussi
  * avoir des angles droits (voir safari.css). */
-{
+safariStep(() => {
   const checkFilled = () => {
     document.documentElement.toggleAttribute(
       "safari-filled",
@@ -41,9 +55,9 @@
   };
   window.addEventListener("resize", checkFilled);
   window.addEventListener("load", checkFilled, { once: true });
-}
+});
 
-const safariFrench = Services.locale.appLocaleAsBCP47.startsWith("fr");
+const safariFrench = Services.locale.appLocale?.startsWith("fr");
 const safariSettings = {
   url: "chrome://browser/content/safari/settings.html",
   title: safariFrench
@@ -53,7 +67,7 @@ const safariSettings = {
 
 /* Menu ☰ : nos réglages sous les « Paramètres » de Firefox. L'entrée est posée
  * au moment où le menu s'ouvre, dans le menu réellement affiché. */
-{
+safariStep(() => {
   const addEntry = () => {
     const view = document.getElementById("appMenu-mainView");
     if (!view || view.querySelector("#appMenu-safari-settings-button")) {
@@ -88,10 +102,7 @@ const safariSettings = {
       true
     );
   }
-}
-
-// Déclare la page de départ (une seule fois pour toute l'application).
-ChromeUtils.importESModule("resource:///actors/SafariStartup.sys.mjs");
+});
 
 delayedStartupPromise.then(() => {
   const root = document.documentElement;
@@ -284,27 +295,24 @@ delayedStartupPromise.then(() => {
     check();
   }
 
-  // Un souci avec le flou ne doit pas priver du reste (menu, barre d'adresse).
-  try {
-    setUpBlur();
-  } catch (e) {
-    console.error(e);
-  }
+  safariStep(setUpBlur);
 
   // Comme Safari, un onglet neuf s'appelle « Page de départ ».
-  if (!PrivateBrowsingUtils.isWindowPrivate(window)) {
-    const title = safariFrench ? "Page de départ" : "Start Page";
-    const previous = gBrowser.tabContainer.emptyTabTitle;
-    Object.defineProperty(gBrowser.tabContainer, "emptyTabTitle", {
-      get: () => title,
-      configurable: true,
-    });
-    for (const tab of gBrowser.tabs) {
-      if (tab.label == previous) {
-        gBrowser.setTabTitle(tab);
+  safariStep(() => {
+    if (!PrivateBrowsingUtils.isWindowPrivate(window)) {
+      const title = safariFrench ? "Page de départ" : "Start Page";
+      const previous = gBrowser.tabContainer.emptyTabTitle;
+      Object.defineProperty(gBrowser.tabContainer, "emptyTabTitle", {
+        get: () => title,
+        configurable: true,
+      });
+      for (const tab of gBrowser.tabs) {
+        if (tab.label == previous) {
+          gBrowser.setTabTitle(tab);
+        }
       }
     }
-  }
+  });
 
   const urlbar = document.getElementById("urlbar");
   if (!urlbar) {
